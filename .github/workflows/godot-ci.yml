@@ -39,6 +39,14 @@ jobs:
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script" import.log; then exit 1; fi
           ./godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Invalid access" smoke.log; then exit 1; fi
+      # The cold-launch scene is separate from main.tscn so replays stay direct.
+      - name: Test studio startup, skip, author credit and phone layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./godot --headless --path . --script res://ci/smoke_studio_intro.gd 2>&1 | tee studio.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" studio.log; then exit 1; fi
+          grep -q "Studio intro PASSED" studio.log
       - name: Test character atlases and animation studio
         shell: bash
         run: |

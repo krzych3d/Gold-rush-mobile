@@ -852,6 +852,13 @@ func _build_settings() -> void:
 		game.presentation.wave_summary_auto = value
 		game.presentation.save())
 	comfort.add_child(_label(L10n.t("Zmiany zapisują się od razu. Jakość efektów nie zmienia zasad, kosztów ani obrażeń."), 18))
+	var credits := _panel(content)
+	credits.name = "StudioCredits"
+	var brand = preload("res://scripts/studio_branding.gd")
+	credits.add_child(_label(brand.STUDIO, 24, GOLD))
+	var creator := _label(brand.credit(game.presentation.language), 20)
+	creator.name = "PermanentCreatorCredit"
+	credits.add_child(creator)
 	var artwork := _image(MENU_ART, 190)
 	artwork.name = "SettingsIllustration"
 	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
