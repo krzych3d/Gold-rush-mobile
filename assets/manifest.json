@@ -1,5 +1,50 @@
 {
   "assets": {
+    "assets/branding/android_background.png": {
+      "bytes": 1725,
+      "git_blob_sha1": "d773b1ef3e8f5713123ee1275eeb6342e4cc85b8",
+      "sha256": "42f2edd1a8fbebdbd80f431d011a3bb0fd61bdc5d0ebc65fd61f9fdcc2ce5f06",
+      "size": [
+        432,
+        432
+      ]
+    },
+    "assets/branding/android_foreground.png": {
+      "bytes": 154283,
+      "git_blob_sha1": "c58c116bfdfe84694fce5dbe427861c2f02b9a7c",
+      "sha256": "cfe878584f62fad65b5057ab59129c012e67839b39729659b2156316482aa2c2",
+      "size": [
+        432,
+        432
+      ]
+    },
+    "assets/branding/dragonforge_boot.png": {
+      "bytes": 109306,
+      "git_blob_sha1": "c584d36d15fc584167bc41f64654ca04a153c640",
+      "sha256": "322be40d956de3fcb71b251d13fad3a76330bfc3d26cc64fe4bdccf7bbb06d4e",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "assets/branding/dragonforge_emblem.png": {
+      "bytes": 388171,
+      "git_blob_sha1": "68ea44938e183fe4361c1ec8b4672a6c9f738e34",
+      "sha256": "517c732e7dc98c3e7797af67b44902b238dbc4b78df5a2c9bd82ad568f9ef4f8",
+      "size": [
+        512,
+        512
+      ]
+    },
+    "assets/branding/vault_wars_icon.png": {
+      "bytes": 416661,
+      "git_blob_sha1": "354af7098f0949b26fccbeb6f81911f8b092b089",
+      "sha256": "29f788d958d602afd728f3023c498df2d387c821918818e10badaf7f745dc6b5",
+      "size": [
+        512,
+        512
+      ]
+    },
     "assets/epic/animations/Obraz ChatGPT 2 lis 2026, 22_37_21.png": {
       "bytes": 183813,
       "git_blob_sha1": "a8b7f4dc3cc279712dd91fd16f4eacfc84950940",

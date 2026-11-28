@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import struct
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,12 @@ def main():
         for script in (ROOT / "scripts").rglob("*.gd"):
             assert archive.read("assets/" + script.relative_to(ROOT).as_posix()) == script.read_bytes(), script
         assert archive.read("assets/config/rewarded_ads.cfg") == (ROOT / "config/rewarded_ads.cfg").read_bytes()
+        assert "assets/startup.tscn.remap" in paths, "Studio startup scene is absent"
+        for filename, side in [("icon.png", 192), ("icon_foreground.png", 432), ("icon_background.png", 432)]:
+            png = archive.read("res/mipmap-xxxhdpi-v4/" + filename)
+            assert png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (side, side), "Wrong launcher asset: " + filename
+        for image in ["dragonforge_emblem.png", "dragonforge_boot.png"]:
+            assert any(p.startswith("assets/.godot/imported/" + image + "-") and p.endswith(".ctex") for p in paths), image
         assert b"restore_recovery_code" not in archive.read("assets/scripts/account_progress.gd")
         dex = b"".join(archive.read(p) for p in paths if re.fullmatch(r"classes\d*\.dex", p))
         for symbol in [b"VaultWarsAds", b"VaultWarsProgress", b"RewardedAd", b"UserMessagingPlatform"]:

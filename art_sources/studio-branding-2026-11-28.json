@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-28",
+  "generator": "built-in image_gen",
+  "purpose": "Vault Wars launcher icon and Dragonforge Studio crimson/obsidian startup identity, created by krzych3d",
+  "packing": "Godot4.2.2 ci/pack_branding.gd; Lanczos size exports only. Main512, adaptive432 with 304 source in 64px padding, studio512 RGBA and native boot256 RGBA.",
+  "sources": [
+    {
+      "role": "Game icon",
+      "source": "exec-c4eacb96-c945-4698-b23f-146a2e569429.png",
+      "prompt": "Use case: logo-brand\nAsset type: production Android launcher icon for the dark epic fantasy strategy game Gold Rush: Vault Wars, square 1024 by 1024.\nPrimary request: a striking, readable emblem of a cursed golden treasury vault. Huge circular aged-gold and black-steel vault door, central gold coin as a locking mechanism, subtle abstract dragon-head relief forged into the lock, restrained violet soul-light leaking through a crack. Two short crossed fantasy blades behind the lock suggest conflict over the treasure.\nStyle: premium polished AAA fantasy game key art, sculpted metal, crisp beveled edges and carefully controlled lighting, coherent with ornate antique gold UI on midnight navy in Vault Wars. This must be an iconic symbol, not an environment painting.\nComposition: one bold recognizable central silhouette, symmetric, straight on, all essential artwork contained within the central 64% of the canvas, generous dark margin for Android adaptive circular and squircle crops. High visual hierarchy and readable at 48 pixels. Make the gold vault much larger than any decorative detail.\nBackground: opaque full-bleed very dark midnight navy #080d18 fading into black, no separate card or frame, no rounded corners.\nPalette: warm gold, blackened steel, small restrained violet and ember highlights.\nText: none. No letters, wordmarks, words, borders, mockup phone, watermark, multiple alternatives, tiny scenery, excessive filigree, generic Godot logo. Original design.",
+      "sha256": "44efe146cb7fd0228ff02fd3c4b24d46a40b1fbccf4ce1e65f511090d4463a1f",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "role": "Final studio emblem",
+      "source": "exec-4e598275-f64a-41d5-9050-66002a2da087.png",
+      "reference": "exec-21c38580-941e-4c54-bcae-ad03b3ecb486.png",
+      "prompt": "Use case: precise-object-edit\nAsset type: final transparent studio emblem for Dragonforge Studio, fantasy game startup screen.\nEdit target: the attached isolated dragon embracing an anvil.\nPrimary request: change the dragon's palette from gold to dramatic deep crimson and obsidian black with a fiery molten sheen.\nKeep the exact dragon identity, head profile, wing shapes, curled tail, anatomy, anvil, overall composition and transparent background. Preserve the sculpted premium AAA fantasy craftsmanship and crisp edges. The dragon's broad scales should be lustrous near-black obsidian and dark blood-red lacquer, with rich crimson on the wings. Restrained molten orange highlights illuminate the ridges and a few seams between scales, as if embers glow inside; a strong elegant fiery red-orange rim light makes the silhouette readable on a dark background. Keep large dark areas, do not turn the dragon into an orange fire silhouette. No yellow-gold dragon surfaces.\nAnvil stays blackened steel with a warm ember under it. A few subtle sparks within the existing emblem are okay, but no surrounding smoke cloud, background, ground shadow or large flame plume. No text, letters, frame, watermark or extra objects. Genuine transparent alpha.",
+      "sha256": "385e41d26b9cf13749b3e5b86585343dbab7c2a6f39cce5e2cae268d3316bfd5",
+      "size": [
+        1254,
+        1254
+      ],
+      "reference_sha256": "c8d03cd91aae1f4316e920a02dcaac73ab97929255a58c6d26e007ebc52a8150"
+    }
+  ],
+  "assets": [
+    {
+      "path": "assets/branding/android_background.png",
+      "bytes": 1725,
+      "size": [
+        432,
+        432
+      ],
+      "sha256": "42f2edd1a8fbebdbd80f431d011a3bb0fd61bdc5d0ebc65fd61f9fdcc2ce5f06",
+      "alpha": true
+    },
+    {
+      "path": "assets/branding/android_foreground.png",
+      "bytes": 154283,
+      "size": [
+        432,
+        432
+      ],
+      "sha256": "cfe878584f62fad65b5057ab59129c012e67839b39729659b2156316482aa2c2",
+      "alpha": true
+    },
+    {
+      "path": "assets/branding/dragonforge_boot.png",
+      "bytes": 109306,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "322be40d956de3fcb71b251d13fad3a76330bfc3d26cc64fe4bdccf7bbb06d4e",
+      "alpha": true
+    },
+    {
+      "path": "assets/branding/dragonforge_emblem.png",
+      "bytes": 388171,
+      "size": [
+        512,
+        512
+      ],
+      "sha256": "517c732e7dc98c3e7797af67b44902b238dbc4b78df5a2c9bd82ad568f9ef4f8",
+      "alpha": true
+    },
+    {
+      "path": "assets/branding/vault_wars_icon.png",
+      "bytes": 416661,
+      "size": [
+        512,
+        512
+      ],
+      "sha256": "29f788d958d602afd728f3023c498df2d387c821918818e10badaf7f745dc6b5",
+      "alpha": true
+    }
+  ]
+}

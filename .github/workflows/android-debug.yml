@@ -152,6 +152,9 @@ jobs:
           ./godot --headless --path . --script res://ci/smoke_rewarded_ads.gd 2>&1 | tee rewarded-ads.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" rewarded-ads.log; then exit 1; fi
           grep -q "Rewarded ads PASSED" rewarded-ads.log
+          ./godot --headless --path . --script res://ci/smoke_studio_intro.gd 2>&1 | tee studio.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" studio.log; then exit 1; fi
+          grep -q "Studio intro PASSED" studio.log
           ./godot --headless --path . --script res://ci/smoke_skins.gd 2>&1 | tee skins.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" skins.log; then exit 1; fi
           grep -q "Campaign skins PASSED" skins.log
