@@ -1,0 +1,16 @@
+plugins { id 'com.android.library' version '8.9.2' }
+
+android {
+    namespace 'com.krzych3d.vaultwars.ads'
+    compileSdk 35
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    compileOnly files('../../android/build/libs/debug/godot-lib.template_debug.aar')
+    implementation 'com.google.android.gms:play-services-ads:24.9.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+}

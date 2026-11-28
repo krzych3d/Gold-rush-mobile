@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<data-extraction-rules>
+  <cloud-backup>
+    <include domain="file" path="account_progress.cfg" />
+    <include domain="file" path="account_progress.cfg.bak" />
+    <include domain="file" path="account_wallet.cfg" />
+    <include domain="file" path="account_wallet.cfg.bak" />
+    <include domain="file" path="wardrobe.cfg" />
+    <include domain="file" path="wardrobe.cfg.bak" />
+    <include domain="file" path="presentation.cfg" />
+  </cloud-backup>
+  <device-transfer>
+    <include domain="file" path="account_progress.cfg" />
+    <include domain="file" path="account_progress.cfg.bak" />
+    <include domain="file" path="account_wallet.cfg" />
+    <include domain="file" path="account_wallet.cfg.bak" />
+    <include domain="file" path="wardrobe.cfg" />
+    <include domain="file" path="wardrobe.cfg.bak" />
+    <include domain="file" path="presentation.cfg" />
+  </device-transfer>
+</data-extraction-rules>

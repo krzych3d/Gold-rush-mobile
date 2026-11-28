@@ -20,6 +20,8 @@ var effect_count := 46
 var music_enabled := true
 var account
 var account_reward: Dictionary = {}
+var ad_service
+var ad_match_id := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,10 +105,14 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 	margin.name = "ResultSafeMargin"
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	margin.add_child(layout)
 	var scroll := ScrollContainer.new()
 	scroll.name = "ResultScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	margin.add_child(scroll)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(scroll)
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -152,21 +158,34 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 		account_panel.allow_motion = not reduced_motion
 		account_panel.coin_budget = 8 if effect_count <= 8 else 12
 		inside.add_child(account_panel)
+	if ad_service != null and not ad_match_id.is_empty():
+		var ad_panel = preload("res://scripts/rewarded_ad_panel.gd").new()
+		ad_panel.service = ad_service
+		ad_panel.match_id = ad_match_id
+		inside.add_child(ad_panel)
+		ad_service.fullscreen_changed.connect(_ad_fullscreen_changed)
+	# Navigation stays on screen even when a reward offer makes the page taller.
+	var navigation := HBoxContainer.new()
+	navigation.name = "ResultNavigation"
+	navigation.add_theme_constant_override("separation", 10)
+	layout.add_child(navigation)
 	var replay := Button.new()
 	replay.name = "PlayAgain"
 	replay.custom_minimum_size = Vector2(0, 77)
 	replay.text = L10n.t("GRAJ PONOWNIE")
 	replay.focus_mode = Control.FOCUS_NONE
+	replay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Epic.button(replay, true, 23)
-	inside.add_child(replay)
+	navigation.add_child(replay)
 	replay.pressed.connect(func() -> void: play_again_requested.emit())
 	var menu := Button.new()
 	menu.name = "MainMenu"
 	menu.text = L10n.t("WRÓĆ DO MENU")
 	menu.custom_minimum_size = Vector2(0, 66)
 	menu.focus_mode = Control.FOCUS_NONE
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Epic.button(menu, false, 20)
-	inside.add_child(menu)
+	navigation.add_child(menu)
 	menu.pressed.connect(func() -> void: main_menu_requested.emit())
 	call_deferred("_recenter_particles")
 	centerpiece.pivot_offset = Vector2(centerpiece.size.x * 0.5, centerpiece.size.y * 0.5)
@@ -184,3 +203,7 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 	if music_enabled:
 		score_player.stream = OutcomeMusic.render(victory, draw)
 		score_player.play()
+
+func _ad_fullscreen_changed(showing: bool) -> void:
+	score_player.stream_paused = showing or not music_enabled
+	confetti.emitting = not showing and not reduced_motion

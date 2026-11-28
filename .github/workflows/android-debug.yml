@@ -11,6 +11,12 @@ on:
       - '**/*.tscn'
       - '**/*.tres'
       - 'assets/**'
+      - 'addons/**'
+      - 'native/**'
+      - 'config/**'
+      - 'ci/prepare_android_ads.py'
+      - 'ci/configure_signing.py'
+      - 'ci/verify_android_apk.py'
       - '.github/workflows/android-debug.yml'
 
 permissions:
@@ -21,7 +27,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  signing:
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check persistent publisher signing identity
+        id: check
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE" && -n "$STORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APK publication paused: configure the four persistent ANDROID_KEYSTORE/KEY signing secrets. Random replacement keys break updates and progress retention."
+          fi
   apk:
+    needs: signing
+    if: needs.signing.outputs.configured == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -32,6 +59,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Configure persistent publisher signing identity
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 ci/configure_signing.py
       - name: Configure Android SDK from GitHub runner
         shell: bash
         run: |
@@ -46,7 +80,7 @@ jobs:
           fi
           test -x "$SDKMANAGER"
           printf 'y\\n' | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
           test -d "$ANDROID_HOME/platforms/android-34"
           test -d "$ANDROID_HOME/build-tools/34.0.0"
           test -d "$ANDROID_HOME/build-tools/33.0.2"
@@ -60,21 +94,16 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           unzip -q templates.tpz -d template_extract
           cp template_extract/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
-      - name: Create ephemeral debug keystore
-        run: |
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Android Debug,O=Android,C=US"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          preset = Path("export_presets.cfg")
-          data = preset.read_text()
-          key = Path(os.environ["RUNNER_TEMP"]) / "debug.keystore"
-          data += '\nkeystore/debug="%s"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n' % key
-          preset.write_text(data)
-          PY
+      - name: Cache Android Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-vault-ads-${{ hashFiles('native/**/*.gradle', 'ci/prepare_android_ads.py') }}
+          restore-keys: ${{ runner.os }}-vault-ads-
+      - name: Compile native rewarded ads bridge and prepare Android template
+        run: python3 ci/prepare_android_ads.py
       - name: Render original fantasy soundtrack (offline, no game CPU cost)
         run: python3 ci/render_menu_music.py
       - name: Import and export debug APK
@@ -117,6 +146,12 @@ jobs:
           ./godot --headless --path . --script res://ci/smoke_balance.gd 2>&1 | tee balance.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" balance.log; then exit 1; fi
           grep -q "Balance regression PASSED" balance.log
+          ./godot --headless --path . --script res://ci/smoke_progress_storage.gd 2>&1 | tee progress-storage.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" progress-storage.log; then exit 1; fi
+          grep -q "Progress storage PASSED" progress-storage.log
+          ./godot --headless --path . --script res://ci/smoke_rewarded_ads.gd 2>&1 | tee rewarded-ads.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" rewarded-ads.log; then exit 1; fi
+          grep -q "Rewarded ads PASSED" rewarded-ads.log
           ./godot --headless --path . --script res://ci/smoke_skins.gd 2>&1 | tee skins.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" skins.log; then exit 1; fi
           grep -q "Campaign skins PASSED" skins.log
@@ -135,7 +170,7 @@ jobs:
           test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
           test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
           echo "Keystore:"
-          test -s "$RUNNER_TEMP/debug.keystore"
+          test -s "$RUNNER_TEMP/vault-wars-godot-export.p12"
           echo "Export preset signing values:"
           grep -E "^(name|platform|keystore/debug|keystore/debug_user)=" export_presets.cfg
           mkdir -p build
@@ -147,6 +182,8 @@ jobs:
           test -s build/gold-rush-debug.apk
           echo "APK size:"
           ls -lh build/gold-rush-debug.apk
+      - name: Verify packaged progress backup, native ads and signing identity
+        run: python3 ci/verify_android_apk.py build/gold-rush-debug.apk
       - name: Upload diagnostic logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

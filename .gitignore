@@ -7,3 +7,11 @@ export.cfg
 *.import
 __pycache__/
 build/
+android/build/
+android/.build_version
+addons/vault_wars_ads/bin/
+native/rewarded_ads/.gradle/
+native/rewarded_ads/build/
+native/rewarded_ads/local.properties
+native/rewarded_ads/gradle.properties
+native/progress/build/

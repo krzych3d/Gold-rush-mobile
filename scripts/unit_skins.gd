@@ -11,7 +11,9 @@ const SKINS := [
 	{"id": "threadbare", "races": [1], "mission": "goblin_funeral", "name": ["Ci, których śmierć minęła", "Those Death Passed By"], "lore": ["Barwy złodziei bledną po powrocie. W Mieście bez pogrzebów kolejny oddech nie zawsze jest darem.", "The thieves’ colours fade after their return. In the City Without Funerals, another breath is not always a gift."], "type": ["Stroje złodziei • barwy powrotu", "Thief costumes • revenant colours"]},
 	{"id": "moonwake", "races": [2], "name": ["Czuwanie Białego Gaju", "White Grove Vigil"], "lore": ["Chłodne barwy nocnego obrzędu. Przodkowie słyszą tych, którzy nie odwracają wzroku od ciemności.", "The cool colours of the night rite. Ancestors hear those who do not turn away from the dark."], "type": ["Wariant kolorystyczny", "Colour variant"]},
 	{"id": "black_sun", "races": [3], "name": ["Czarne słońce", "Black Sun"], "lore": ["Przygaszone barwy strażników bram. Ich światło przypomina słońce, którego nikt z żywych nie pamięta.", "The muted colours of the gatekeepers. Their light recalls a sun no living being remembers."], "type": ["Wariant kolorystyczny", "Colour variant"]},
-	{"id": "forgotten", "races": [3], "mission": "dwarf_oath", "name": ["Ślad zapomnianych", "Trace of the Forgotten"], "lore": ["Postacie na granicy pamięci. Pozostały po nich głosy, choć z kamienia skuto ich imiona.", "Figures at the edge of memory. Their voices remain, though their names were chiselled from the stone."], "type": ["Wariant widmowy", "Spectral variant"]}
+	{"id": "forgotten", "races": [3], "mission": "dwarf_oath", "name": ["Ślad zapomnianych", "Trace of the Forgotten"], "lore": ["Postacie na granicy pamięci. Pozostały po nich głosy, choć z kamienia skuto ich imiona.", "Figures at the edge of memory. Their voices remain, though their names were chiselled from the stone."], "type": ["Wariant widmowy", "Spectral variant"]},
+	{"id": "royal_ash", "races": [0], "price": 400, "name": ["Patyna popiołu", "Ashen Patina"], "lore": ["Królewskie zbroje w przygaszonych barwach kuźni. Na płaszczach osiada pył z pieców, w których nigdy nie gaśnie ogień.", "Royal armour in the muted colours of the forge. Dust settles on cloaks beside furnaces whose fires never die."], "type": ["Królewskie stroje • wariant kolorystyczny", "Royal costumes • colour variant"]},
+	{"id": "thread_night", "races": [1], "price": 350, "name": ["Nocna nić", "Night Thread"], "lore": ["Chłodne, ciemne barwy złodziei nici. Rikk powtarza, że najcenniejszy łup nie powinien rzucać cienia.", "The cool, dark colours of the thread thieves. Rikk says the most valuable loot should never cast a shadow."], "type": ["Stroje złodziei • wariant kolorystyczny", "Thief costumes • colour variant"]}
 ]
 const ROYAL := {"dwarf_defender": "royal_defender.png", "dwarf_carrier": "royal_carrier.png", "arcane_mage": "royal_runekeeper.png"}
 const THREADS := {"goblin_raider": "thread_raider.png", "goblin_saboteur": "thread_saboteur.png"}
@@ -35,15 +37,19 @@ static func data(id: String) -> Dictionary:
 static func valid_for(id: String, race: int) -> bool:
 	return data(id)["id"] == id and race in data(id)["races"]
 
-static func available(id: String, race: int, account) -> bool:
+static func available(id: String, race: int, account, wallet = null) -> bool:
 	if not valid_for(id, race) or not account.race_unlocked(race):
 		return false
+	if int(data(id).get("price", 0)) > 0:
+		return wallet != null and wallet.owns(id)
 	var mission: String = data(id).get("mission", "")
 	return mission.is_empty() or mission in account.campaign_completed
 
-static func requirement(id: String, race: int, account) -> String:
+static func requirement(id: String, race: int, account, wallet = null) -> String:
 	if not account.race_unlocked(race):
 		return text(["Poziom konta %d", "Account level %d"]) % account.UNLOCK_LEVELS[clampi(race, 0, 3)]
+	if int(data(id).get("price", 0)) > 0:
+		return text(["Odblokowana", "Unlocked"]) if wallet != null and wallet.owns(id) else text(["Cena: %d odłamków pamięci", "Price: %d memory shards"]) % int(data(id)["price"])
 	var mission: String = data(id).get("mission", "")
 	if not mission.is_empty() and mission not in account.campaign_completed:
 		return text(["Ukończ: %s", "Complete: %s"]) % text(MISSION_NAMES[mission])
@@ -61,7 +67,7 @@ static func reward_for(mission: String) -> String:
 static func path(id: String, key: String) -> String:
 	if id == "restless" and key == "dwarf_defender":
 		return ROOT + "ancestor_defender.png"
-	var files: Dictionary = ROYAL if id in ["royal_oath", "restless", "mintbound"] else THREADS if id in ["threadkeepers", "threadbare"] else {}
+	var files: Dictionary = ROYAL if id in ["royal_oath", "restless", "mintbound", "royal_ash"] else THREADS if id in ["threadkeepers", "threadbare", "thread_night"] else {}
 	return ROOT + str(files[key]) if files.has(key) else ""
 
 static func tint(id: String, key: String = "") -> Color:
@@ -72,6 +78,8 @@ static func tint(id: String, key: String = "") -> Color:
 		"moonwake": return Color(0.76, 1.03, 1.20)
 		"black_sun": return Color(1.08, 0.78, 0.62)
 		"forgotten": return Color(0.57, 1.04, 1.25, 0.70)
+		"royal_ash": return Color(0.78, 0.80, 0.87)
+		"thread_night": return Color(0.64, 0.76, 1.08)
 	return Color.WHITE
 
 static func spectral(id: String) -> bool:
