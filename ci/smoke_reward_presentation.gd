@@ -132,18 +132,10 @@ func _run() -> void:
 		if not require(static_panel.visual_done and static_panel.flight == null, "An unearned reward creates flying gold"):
 			return
 		static_panel.queue_free()
-	# Backup codes are deliberately local and must never reduce existing XP.
-	if not require(Account.recovery_code_for_xp(225) == "VW1-225-EE853895", "Recovery code differs from the independently checked screenshot total"):
-		return
-	if not require(game.account.restore_recovery_code("VW1-225-EE853895") == "unchanged" and game.account.total_xp == 750, "An older backup lowers account progress"):
-		return
-	if not require(game.account.restore_recovery_code("VW1-225-00000000") == "invalid" and game.account.total_xp == 750, "Bad recovery checksum changes progress"):
-		return
+	# Account persistence reloads the real save; public recovery codes are gone.
 	game._show_settings()
-	game.settings_overlay.find_child("RestoreAccountCode", true, false).text = Account.recovery_code_for_xp(2700)
-	game.settings_overlay.find_child("RestoreAccountProgress", true, false).pressed.emit()
 	var restored = Account.new(PATH)
-	if not require(restored.total_xp == 2700 and restored.level() == 10 and game.settings_overlay.find_child("AccountRecoveryCode", true, false).text == restored.recovery_code(), "Settings recovery does not persist XP and unlocks"):
+	if not require(restored.total_xp == 750 and not restored.has_method("restore_recovery_code") and game.settings_overlay.find_child("RestoreAccountCode", true, false) == null, "Automatic save/reload changed XP or exposed a transferable recovery code"):
 		return
 	game.queue_free()
 	await process_frame

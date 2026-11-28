@@ -41,6 +41,8 @@ var battlefield_choice: OptionButton
 var battlefield_preview: TextureRect
 var race_pages: BoxContainer
 var account_badge: PanelContainer
+var ad_privacy_button: Button
+var ad_privacy_status: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -258,6 +260,17 @@ func _build_home() -> void:
 	logo.anchor_bottom = 0.185
 	add_child(logo)
 	_build_language_switch()
+	if is_instance_valid(game.reward_ads):
+		var wallet_frame := PanelContainer.new()
+		wallet_frame.name = "HomeWallet"
+		wallet_frame.anchor_left = 0.08
+		wallet_frame.anchor_right = 0.62
+		wallet_frame.anchor_top = 0.20
+		wallet_frame.add_theme_stylebox_override("panel", Epic.panel(10))
+		var balance = preload("res://scripts/currency_balance.gd").new()
+		balance.service = game.reward_ads
+		wallet_frame.add_child(balance)
+		add_child(wallet_frame)
 	footer = VBoxContainer.new()
 	footer.name = "HomeActions"
 	footer.anchor_left = 0.08
@@ -796,6 +809,16 @@ func _build_settings() -> void:
 	language.item_selected.connect(func(index: int) -> void: game.call_deferred("_change_language", L10n.LANGUAGES[index]))
 	language_panel.add_child(_label(L10n.t("Zmiana języka działa od razu i zostaje zapisana."), 18))
 	_build_account_backup(content)
+	if is_instance_valid(game.reward_ads) and game.reward_ads.supported():
+		var ads_panel := _panel(content)
+		ads_panel.add_child(_label(TutorialLessons.text(["REKLAMY Z NAGRODĄ", "REWARDED ADS"]), 24, GOLD))
+		ads_panel.add_child(_label(TutorialLessons.text(["Dobrowolna reklama po pojedynku daje 50 odłamków na stroje. Kampania i samouczek nie oferują reklam.", "An optional ad after a duel gives 50 costume shards. Campaign and tutorial do not offer ads."]), 19))
+		ad_privacy_button = _button(ads_panel, TutorialLessons.text(["Preferencje prywatności reklam", "Ad privacy choices"]), "AdPrivacyChoices", game.reward_ads.show_privacy_options)
+		ad_privacy_status = _label("", 17)
+		ads_panel.add_child(ad_privacy_status)
+		if not game.reward_ads.changed.is_connected(_refresh_ad_privacy):
+			game.reward_ads.changed.connect(_refresh_ad_privacy)
+		_refresh_ad_privacy()
 	var art := _image(WORDMARK, 86)
 	art.name = "SettingsCrest"
 	content.add_child(art)
@@ -837,6 +860,15 @@ func _build_settings() -> void:
 	content.add_child(artwork)
 	_button(footer, L10n.t("Wróć"), "CloseSettings", game._close_settings)
 
+func _refresh_ad_privacy() -> void:
+	if not is_instance_valid(ad_privacy_status) or not is_instance_valid(ad_privacy_button): return
+	ad_privacy_button.disabled = game.reward_ads.privacy_busy
+	match game.reward_ads.privacy_status:
+		"loading": ad_privacy_status.text = TutorialLessons.text(["Otwieranie ustawień…", "Opening choices…"])
+		"failed": ad_privacy_status.text = TutorialLessons.text(["Nie udało się otworzyć ustawień. Spróbuj ponownie później.", "Choices could not be opened. Try again later."])
+		"updated": ad_privacy_status.text = TutorialLessons.text(["Preferencje prywatności zostały sprawdzone.", "Privacy choices have been checked."])
+		_: ad_privacy_status.text = ""
+
 func _check(parent: Node, caption: String, id: String, value: bool, handler: Callable) -> void:
 	var check := CheckButton.new()
 	check.name = id
@@ -855,28 +887,14 @@ func _check(parent: Node, caption: String, id: String, value: bool, handler: Cal
 
 func _build_account_backup(parent: Node) -> void:
 	var pane := _panel(parent)
-	pane.add_child(_label("KOPIA POSTĘPU", 24, GOLD))
-	pane.add_child(_label("Zachowaj kod przed reinstalacją gry. Przywraca EXP i odblokowane rasy na tym lub innym telefonie.", 18))
-	var current := LineEdit.new()
-	current.name = "AccountRecoveryCode"
-	current.text = game.account.recovery_code()
-	current.editable = false
-	current.custom_minimum_size.y = 54
-	pane.add_child(current)
-	_button(pane, "Skopiuj kod", "CopyRecoveryCode", func() -> void: DisplayServer.clipboard_set(current.text))
-	var restore := LineEdit.new()
-	restore.name = "RestoreAccountCode"
-	restore.placeholder_text = L10n.t("Wklej kod postępu")
-	restore.custom_minimum_size.y = 54
-	pane.add_child(restore)
-	var result := _label("", 17, GOLD)
-	result.name = "AccountRestoreStatus"
-	_button(pane, "Przywróć postęp", "RestoreAccountProgress", func() -> void:
-		var status: String = game.account.restore_recovery_code(restore.text)
-		current.text = game.account.recovery_code()
-		var messages := {"saved": "Postęp przywrócony. Poziom %d.", "unchanged": "Masz już taki lub wyższy postęp.", "invalid": "Nieprawidłowy kod postępu.", "save_failed": "Nie udało się zapisać postępu."}
-		result.text = L10n.t(messages[status]) % game.account.level() if status == "saved" else L10n.t(messages[status]))
-	pane.add_child(result)
+	pane.name = "AutomaticProgressStorage"
+	pane.add_child(_label(TutorialLessons.text(["ZAPIS POSTĘPU", "PROGRESS SAVING"]), 24, GOLD))
+	pane.add_child(_label(TutorialLessons.text(["Gra automatycznie zapisuje poziom, EXP, kampanię, decyzje i stroje na tym urządzeniu. Odłamki oraz kupione stroje są zapisywane przy odbiorze nagrody i zakupie.", "The game automatically saves your level, XP, campaign, choices and costumes on this device. Shards and purchased costumes are saved when rewards are collected and purchases complete."]), 19))
+	if game.account.load_failed:
+		pane.add_child(_label(TutorialLessons.text(["Nie udało się odczytać zapisu. Pliki zachowano. Nie usuwaj danych aplikacji.", "The save could not be read. Files were preserved. Do not clear application data."]), 19, GOLD))
+	pane.add_child(_label(TutorialLessons.text(["Na Androidzie kopię i przywracanie obsługuje system przy użyciu twojego konta Google. Włącz kopię zapasową w ustawieniach telefonu i użyj tego samego konta przy konfiguracji nowego urządzenia. Czas wykonania kopii ustala Android.", "On Android, the system handles backup and restoration through your Google account. Enable device backup and use the same account when setting up a new device. Android decides when backups run."]), 18))
+	if OS.has_feature("android") and Engine.has_singleton("VaultWarsProgress"):
+		_button(pane, TutorialLessons.text(["Ustawienia kopii Androida", "Android backup settings"]), "OpenAndroidBackup", func(): Engine.get_singleton("VaultWarsProgress").open_backup_settings())
 
 func _quality_changed(index: int) -> void:
 	game.presentation.quality = game.presentation.MODES[index]

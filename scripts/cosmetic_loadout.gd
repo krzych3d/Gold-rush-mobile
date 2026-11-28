@@ -30,12 +30,12 @@ func _load_file(path: String) -> bool:
 	selected = clean
 	return true
 
-func equipped(race: int, account) -> String:
+func equipped(race: int, account, wallet = null) -> String:
 	var id: String = selected.get(race, "classic")
-	return id if Skins.available(id, race, account) else "classic"
+	return id if Skins.available(id, race, account, wallet) else "classic"
 
-func equip(race: int, id: String, account) -> String:
-	if not Skins.available(id, race, account):
+func equip(race: int, id: String, account, wallet = null) -> String:
+	if not Skins.available(id, race, account, wallet):
 		return "locked"
 	var previous: Dictionary = selected.duplicate()
 	selected[race] = id

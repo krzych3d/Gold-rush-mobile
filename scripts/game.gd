@@ -70,6 +70,7 @@ const TRAP_CHARGES = Rules.TRAP_CHARGES
 var presentation = MobileSettings.new()
 var account = AccountProgress.new()
 var wardrobe = CosmeticLoadout.new()
+var reward_ads
 var wardrobe_overlay: Control
 var skin_atlases: Dictionary = {}
 var account_match_id := ""
@@ -226,6 +227,8 @@ var shrine_texture: Texture2D = preload("res://assets/world/ancient_shrine.svg")
 var banner_texture: Texture2D = preload("res://assets/world/war_banner.svg")
 
 func _ready() -> void:
+	if reward_ads == null:
+		reward_ads = get_node_or_null("/root/RewardedAds")
 	if get_tree().has_meta(PENDING_REWARD_META):
 		var pending = get_tree().get_meta(PENDING_REWARD_META)
 		if pending is Dictionary and int(pending.get("after_xp", -1)) == account.total_xp:
@@ -1624,7 +1627,7 @@ func _check_vaults() -> bool:
 	return true
 
 func _show_cinematic_result() -> void:
-	if phase != "END" or result_overlay != null or not is_inside_tree():
+	if phase != "END" or result_overlay != null or not is_inside_tree() or campaign_index >= 0 or tutorial_mode:
 		return
 	if menu_music != null:
 		menu_music.stop()
@@ -1634,6 +1637,9 @@ func _show_cinematic_result() -> void:
 	result_overlay.music_enabled = presentation.music_enabled
 	result_overlay.account = account
 	result_overlay.account_reward = account_reward
+	if is_instance_valid(reward_ads) and reward_ads.register_result(account_match_id, true, account_finished_waves + (1 if account_wave_active else 0), account_battle_seconds, str(account_reward.get("status", ""))):
+		result_overlay.ad_service = reward_ads
+		result_overlay.ad_match_id = account_match_id
 	add_child(result_overlay)
 	result_overlay.play_again_requested.connect(_restart_match)
 	result_overlay.main_menu_requested.connect(_return_to_main_menu)
@@ -1641,11 +1647,13 @@ func _show_cinematic_result() -> void:
 		gold[0] <= 0 and gold[1] <= 0, victory_reason, wave, gold[0], gold[1])
 
 func _restart_match() -> void:
+	if is_instance_valid(reward_ads): reward_ads.leave_result(account_match_id)
 	_stage_reward_visual_for_menu()
 	get_tree().reload_current_scene()
 
 func _return_to_main_menu() -> void:
 	# A fresh scene opens the existing four-race selection screen.
+	if is_instance_valid(reward_ads): reward_ads.leave_result(account_match_id)
 	_stage_reward_visual_for_menu()
 	get_tree().reload_current_scene()
 
@@ -2404,7 +2412,13 @@ func _card_skin(race: int) -> String:
 		return "classic"
 	if campaign_index >= 0 and race == selected_race:
 		return Skins.campaign_skin(campaign_index, 0)
-	return wardrobe.equipped(race, account)
+	return _equipped_skin(race)
+
+func _wallet():
+	return reward_ads.wallet if is_instance_valid(reward_ads) else null
+
+func _equipped_skin(race: int) -> String:
+	return wardrobe.equipped(race, account, _wallet())
 
 func _unit_card_tint(race: int, kind: int, is_guard: bool = false) -> Color:
 	return Skins.tint(_card_skin(race), _character_key_for_race(race, kind, is_guard))
@@ -2426,7 +2440,7 @@ func _actor_appearance(actor: Dictionary, is_guard: bool = false) -> Dictionary:
 	# Called by presentation only. The actor's race and combat fields stay intact.
 	var side: int = int(actor["side"])
 	var key: String = _character_key(side, int(actor.get("kind", 0)), is_guard)
-	var skin: String = "classic" if tutorial_mode or side != 0 else wardrobe.equipped(side_race(side), account)
+	var skin: String = "classic" if tutorial_mode or side != 0 else _equipped_skin(side_race(side))
 	if campaign_index >= 0:
 		skin = Skins.campaign_skin(campaign_index, side, int(actor.get("campaign_rebirth_wave", -1)) >= 0)
 		if campaign_index == 6 and bool(actor.get("campaign_boss", false)):

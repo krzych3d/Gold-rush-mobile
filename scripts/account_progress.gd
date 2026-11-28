@@ -47,32 +47,6 @@ func xp_needed() -> int:
 func race_unlocked(race: int) -> bool:
 	return race >= 0 and race < UNLOCK_LEVELS.size() and level() >= UNLOCK_LEVELS[race]
 
-static func recovery_code_for_xp(amount: int) -> String:
-	var value: int = clampi(amount, 0, xp_for_level(MAX_LEVEL))
-	var checksum: String = ("vault-wars-v1|" + str(value)).sha256_text().substr(0, 8).to_upper()
-	return "VW1-%d-%s" % [value, checksum]
-
-func recovery_code() -> String:
-	return recovery_code_for_xp(total_xp)
-
-func restore_recovery_code(code: String) -> String:
-	# This local code detects typing mistakes; it is not online authentication.
-	var parts := code.strip_edges().to_upper().split("-")
-	if parts.size() != 3 or parts[0] != "VW1" or parts[1].length() > 5 or not parts[1].is_valid_int():
-		return "invalid"
-	var value: int = parts[1].to_int()
-	if value < 0 or value > xp_for_level(MAX_LEVEL) or recovery_code_for_xp(value) != code.strip_edges().to_upper():
-		return "invalid"
-	if value <= total_xp:
-		return "unchanged"
-	var previous: int = total_xp
-	total_xp = value
-	if not _save():
-		total_xp = previous
-		return "save_failed"
-	changed.emit()
-	return "saved"
-
 func _load_file(path: String) -> bool:
 	var config := ConfigFile.new()
 	if config.load(path) != OK or config.get_value("account", "version", 0) != 1:

@@ -25,8 +25,10 @@ var notice: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	skin = game.wardrobe.equipped(race, game.account)
+	skin = game._equipped_skin(race)
 	_build()
+	if game._wallet() != null:
+		game._wallet().changed.connect(_update_selection)
 	resized.connect(_layout)
 	_layout()
 
@@ -90,6 +92,10 @@ func _build() -> void:
 		var button := _button(races, L10n.t(game.RACE_NAMES[index]), _select_race.bind(index), index == race)
 		button.name = "SkinRace%d" % index
 		button.add_theme_font_size_override("font_size", 15)
+	if game._wallet() != null:
+		var balance = preload("res://scripts/currency_balance.gd").new()
+		balance.service = game.reward_ads
+		stack.add_child(balance)
 	var scroll := ScrollContainer.new()
 	scroll.name = "WardrobeScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -174,7 +180,7 @@ func rebuild_language() -> void:
 
 func _select_race(index: int) -> void:
 	race = index
-	skin = game.wardrobe.equipped(race, game.account)
+	skin = game._equipped_skin(race)
 	role = 0
 	rebuild_language()
 
@@ -187,18 +193,22 @@ func _update_selection() -> void:
 	title.text = Skins.text(data["name"])
 	lore.text = Skins.text(data["lore"])
 	kind.text = Skins.text(data["type"])
-	requirement.text = Skins.requirement(skin, race, game.account)
-	var available: bool = Skins.available(skin, race, game.account)
-	var equipped: bool = available and skin == game.wardrobe.equipped(race, game.account)
+	requirement.text = Skins.requirement(skin, race, game.account, game._wallet())
+	var available: bool = Skins.available(skin, race, game.account, game._wallet())
+	var equipped: bool = available and skin == game._equipped_skin(race)
 	equip_button.disabled = not available or equipped
 	equip_button.text = Skins.text(["ZAŁOŻONA", "EQUIPPED"]) if equipped else Skins.text(["ZAŁÓŻ STRÓJ", "EQUIP COSTUME"]) if available else Skins.text(["PODGLĄD • ZABLOKOWANA", "PREVIEW • LOCKED"])
+	var price: int = int(data.get("price", 0))
+	if price > 0 and not available and game.account.race_unlocked(race) and game._wallet() != null:
+		equip_button.text = Skins.text(["KUP STRÓJ • %d ODŁAMKÓW", "BUY COSTUME • %d SHARDS"]) % price
+		equip_button.disabled = game._wallet().balance < price or game._wallet().load_failed
 	for child in choices.get_children():
 		choices.remove_child(child)
 		child.queue_free()
 	for option in Skins.for_race(race):
 		var id: String = option["id"]
 		var caption: String = Skins.text(option["name"])
-		if id == game.wardrobe.equipped(race, game.account) and game.account.race_unlocked(race):
+		if id == game._equipped_skin(race) and game.account.race_unlocked(race):
 			caption += "  ◆"
 		var button := _button(choices, caption, _select_skin.bind(id), id == skin)
 		button.name = "Skin_" + id
@@ -217,7 +227,14 @@ func _reverse() -> void:
 	preview.queue_redraw()
 
 func _equip() -> void:
-	var result: String = game.wardrobe.equip(race, skin, game.account)
+	var wallet = game._wallet()
+	if wallet != null and int(Skins.data(skin).get("price", 0)) > 0 and not wallet.owns(skin):
+		var purchase: String = wallet.buy_skin(skin, game.account)
+		if purchase != "saved":
+			notice.text = Skins.text(["Nie udało się kupić stroju. Odłamki nie zostały pobrane.", "Costume purchase failed. No shards were charged."])
+			_update_selection()
+			return
+	var result: String = game.wardrobe.equip(race, skin, game.account, wallet)
 	if result == "save_failed":
 		notice.text = Skins.text(["Nie zapisano stroju. Poprzedni wybór pozostał aktywny. Sprawdź wolne miejsce na urządzeniu.", "Costume could not be saved. Your previous selection remains active. Check free device storage."])
 		return
