@@ -45,10 +45,16 @@ func _run() -> void:
 	await process_frame
 	if not _require(is_instance_valid(game.campaign_overlay) and not home.visible and game.phase == "SELECT" and game.gold == starting_gold, "Campaign must open a separate chronicle without changing battle state"):
 		return
-	var first := game.campaign_overlay.find_child("CampaignMission0", true, false) as Button
-	var second := game.campaign_overlay.find_child("CampaignMission1", true, false) as Button
-	if not _require(is_instance_valid(first) and not first.disabled and is_instance_valid(second) and second.disabled, "Campaign chapter prerequisite is not enforced in the menu"):
+	var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
+	browser.select_campaign(0)
+	var first := browser.find_child("CampaignMission0", true, false) as Button
+	if not _require(is_instance_valid(first) and not first.disabled, "First chapter cannot be started"):
 		return
+	browser.select_chapter(1)
+	var second := browser.find_child("CampaignMission1", true, false) as Button
+	if not _require(is_instance_valid(second) and second.disabled, "Campaign chapter prerequisite is not enforced in the menu"):
+		return
+	game._navigate_back()
 	game._navigate_back()
 	await process_frame
 	if not _require(game.campaign_overlay == null and home.visible, "Back must close chronicle and restore home"):
@@ -254,7 +260,10 @@ func _check_campaign_maps() -> bool:
 		await process_frame
 		game.main_menu_overlay.find_child("OpenCampaign", true, false).pressed.emit()
 		await process_frame
-		var chapter := game.campaign_overlay.find_child("CampaignMission%d" % mission, true, false) as Button
+		var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
+		browser.select_campaign(0)
+		browser.select_chapter(mission)
+		var chapter := browser.find_child("CampaignMission%d" % mission, true, false) as Button
 		if not _require(is_instance_valid(chapter) and not chapter.disabled, "Campaign map chapter cannot be launched"):
 			return false
 		chapter.pressed.emit()

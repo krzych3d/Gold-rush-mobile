@@ -132,7 +132,7 @@ It is his own voice, coming from the metal. Borin pulls the coin away from his b
 
 At the exit they find four crests and the space where a fifth was carefully chiselled away. One sentence survives below: ‘The first debt remains unpaid.’ Thorgar takes a fragment to the mint. For the first time he wants to read a document he once merely signed."""]}
 ]
-const MISSIONS = FIRST_CHAPTERS + preload("res://scripts/dwarf_chapters.gd").MISSIONS + preload("res://scripts/goblin_chapters.gd").MISSIONS
+const MISSIONS = FIRST_CHAPTERS + preload("res://scripts/dwarf_chapters.gd").MISSIONS + preload("res://scripts/goblin_chapters.gd").MISSIONS + preload("res://scripts/goblin_market_chapter.gd").MISSIONS
 var game
 var mode := "menu"
 var index := 0
@@ -147,6 +147,28 @@ static func localized(pair: Array) -> String:
 
 static func campaign_name(race: int) -> String:
 	return copy("GOBLINY • ZŁODZIEJE PRZEZNACZENIA", "GOBLINS • THIEVES OF FATE") if race == 1 else copy("KRASNOLUDY • DZIEDZICTWO KRWI", "DWARVES • LEGACY OF BLOOD")
+
+static func indices_for_race(race: int) -> Array:
+	var indices: Array = []
+	for i in MISSIONS.size():
+		if int(MISSIONS[i]["race"]) == race: indices.append(i)
+	return indices
+
+static func next_chapter_index(index: int) -> int:
+	if index < 0 or index >= MISSIONS.size(): return -1
+	var indices: Array = indices_for_race(int(MISSIONS[index]["race"]))
+	var location: int = indices.find(index) + 1
+	return int(indices[location]) if location < indices.size() else -1
+
+static func continue_index(profile, race: int = -1) -> int:
+	var remembered: int = index_for_id(profile.campaign_last_mission)
+	var preferred: int = race if race >= 0 else int(MISSIONS[remembered]["race"]) if remembered >= 0 else 0
+	for i in indices_for_race(preferred):
+		if unlocked(profile, i) and str(MISSIONS[i]["id"]) not in profile.campaign_completed: return i
+	if race < 0:
+		for i in MISSIONS.size():
+			if unlocked(profile, i) and str(MISSIONS[i]["id"]) not in profile.campaign_completed: return i
+	return remembered if remembered >= 0 and int(MISSIONS[remembered]["race"]) == preferred and unlocked(profile, remembered) else int(indices_for_race(preferred)[0]) if not indices_for_race(preferred).is_empty() else -1
 
 static func chapter_number(mission_index: int) -> int:
 	var number := 0
@@ -238,66 +260,10 @@ func _scene(parent: Node, chapter: int) -> Control:
 	return scene
 
 func _build_chronicle(stack: VBoxContainer) -> void:
-	var pane := VBoxContainer.new()
-	pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pane.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(pane)
-	var scroll := ScrollContainer.new()
-	scroll.name = "ChapterScroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pane.add_child(scroll)
-	var chapters := VBoxContainer.new()
-	chapters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chapters.add_theme_constant_override("separation", 12)
-	scroll.add_child(chapters)
-	var total := 0
-	var completed := 0
-	var previous_race := -1
-	for i in MISSIONS.size():
-		var mission: Dictionary = MISSIONS[i]
-		var race: int = int(mission["race"])
-		if race != previous_race:
-			_label(chapters, campaign_name(race), 20, true)
-			previous_race = race
-		var done: bool = game.account.campaign_completed.has(str(mission["id"]))
-		if done: completed += 1
-		var available: bool = unlocked(game.account, i)
-		var rating: int = int(game.account.campaign_stars.get(str(mission["id"]), 1 if done else 0))
-		total += rating
-		var card := PanelContainer.new()
-		card.name = "ChapterCard%d" % i
-		card.add_theme_stylebox_override("panel", Epic.panel(12))
-		chapters.add_child(card)
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 7)
-		card.add_child(column)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		column.add_child(row)
-		var image := TextureRect.new()
-		image.texture = CampaignMaps.texture(i)
-		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		image.custom_minimum_size = Vector2(144, 100)
-		row.add_child(image)
-		var title := VBoxContainer.new()
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(title)
-		_label(title, "%02d • %s" % [chapter_number(i), localized(mission["title"])], 20, true)
-		_label(title, "★".repeat(rating) + "☆".repeat(3 - rating), 19, true)
-		if available:
-			_label(title, localized(mission["setting"]), 16)
-		_label(column, localized(mission["objective"]) if available else copy("Ukończ poprzedni rozdział, by odkryć dalszą historię.", "Complete the previous chapter to uncover the next part of the story."), 17)
-		var button := _button(column, copy("POWTÓRZ", "REPLAY") if done else copy("ROZPOCZNIJ", "BEGIN"), game._start_campaign.bind(i), available)
-		button.name = "CampaignMission%d" % i
-		button.disabled = not available
-		button.custom_minimum_size.y = 54
-	_label(pane, copy("Kronika: %d/%d • Gwiazdy: %d/%d", "Chronicle: %d/%d • Stars: %d/%d") % [completed, MISSIONS.size(), total, MISSIONS.size() * 3], 17, true)
-	# A landscape second page shows the original protagonist artwork.
-	portrait_scene = _scene(body, 0)
-	portrait_scene.visible = size.x >= 950 and size.x >= size.y * 1.3
-	resized.connect(func(): portrait_scene.visible = size.x >= 950 and size.x >= size.y * 1.3)
+	var browser = preload("res://scripts/campaign_browser.gd").new()
+	browser.game = game
+	browser.story = self
+	body.add_child(browser)
 	_button(stack, copy("WRÓĆ DO MENU", "BACK TO MENU"), game._close_campaign_overlay)
 
 func _build_dialogue(stack: VBoxContainer) -> void:
@@ -328,7 +294,7 @@ func _build_dialogue(stack: VBoxContainer) -> void:
 	speaker_label.add_theme_font_size_override("font_size", 17)
 	speaker_label.add_theme_color_override("font_color", Color("f1d397"))
 	column.add_child(speaker_label)
-	var scroll := ScrollContainer.new()
+	var scroll := preload("res://scripts/touch_scroll.gd").new()
 	scroll.name = "DialogueScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -402,6 +368,8 @@ func _build_dialogue(stack: VBoxContainer) -> void:
 			button.name = "StoryChoice_" + str(choice["id"])
 		if reward.get("status") == "save_failed":
 			_label(choices_box, copy("Zapis nie powiódł się. Wybierz ponownie po zwolnieniu miejsca.", "Save failed. Free device storage and choose again."), 18)
+	if mode == "result" and not game.campaign_choice_pending:
+		_button(stack, copy("WYBÓR ROZDZIAŁU", "CHOOSE CHAPTER"), game._return_to_campaign).name = "ResultChapterSelect"
 	_update_page()
 
 func _star_goals(data: Dictionary) -> String:
@@ -443,11 +411,16 @@ func _update_page() -> void:
 	if choices_box != null:
 		choices_box.visible = decision_page
 	advance.visible = not decision_page
-	advance.text = copy("DALEJ", "NEXT") if page < pages_text.size() - 1 else copy("DO WALKI", "TO BATTLE") if mode == "intro" else copy("KONTYNUUJ", "CONTINUE") if mode == "mid" else copy("WRÓĆ DO KRONIKI", "RETURN TO CHRONICLE")
+	advance.text = copy("DALEJ", "NEXT") if page < pages_text.size() - 1 else copy("DO WALKI", "TO BATTLE") if mode == "intro" else copy("KONTYNUUJ", "CONTINUE") if mode == "mid" else _result_caption()
 	Epic._fit_button(advance)
 	var scroll := text_label.get_parent().get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 	call_deferred("_reset_dialogue_scroll")
+
+func _result_caption() -> String:
+	if not won: return copy("SPRÓBUJ PONOWNIE", "TRY AGAIN")
+	if reward.get("status") == "save_failed": return copy("PONÓW ZAPIS", "RETRY SAVE")
+	return copy("NASTĘPNY ROZDZIAŁ", "NEXT CHAPTER") if next_chapter_index(index) >= 0 else copy("WYBIERZ OPOWIEŚĆ", "CHOOSE A STORY")
 
 func _reset_dialogue_scroll() -> void:
 	var scroll := text_label.get_parent().get_parent() as ScrollContainer
@@ -469,7 +442,9 @@ func _advance() -> void:
 		page += 1
 		_update_page()
 	elif mode == "result":
-		game._return_to_campaign()
+		if won and reward.get("status") == "save_failed": game._retry_campaign_save()
+		elif won: game._continue_campaign()
+		else: game._retry_campaign()
 	else:
 		game._close_campaign_overlay()
 

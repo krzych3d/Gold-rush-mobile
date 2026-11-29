@@ -27,7 +27,7 @@ func run() -> void:
 		for suffix in ["", ".bak", ".pending"]:
 			if FileAccess.file_exists(path + suffix):
 				DirAccess.remove_absolute(path + suffix)
-	print("Campaign skins PASSED: 288 authored cells, locks and atomic saves, campaign overrides, all roles, falls/deposits, PL/EN, portrait/landscape and unchanged simulation" if failures.is_empty() else "Campaign skins FAILED: %d" % failures.size())
+	print("Campaign skins PASSED: 1008 authored cells, locks and atomic saves, campaign overrides, all roles, falls/deposits, PL/EN, portrait/landscape and unchanged simulation" if failures.is_empty() else "Campaign skins FAILED: %d" % failures.size())
 	quit(0 if failures.is_empty() else 1)
 
 func _inventory() -> void:
@@ -38,10 +38,10 @@ func _inventory() -> void:
 		ids[skin["id"]] = true
 		for field in ["name", "lore", "type"]:
 			require(skin[field].size() == 2 and not skin[field][0].is_empty() and not skin[field][1].is_empty(), "Missing PL/EN costume copy")
-		for key in Skins.ROYAL.keys() + Skins.THREADS.keys():
+		for key in Skins.ROYAL.keys() + Skins.THREADS.keys() + Skins.ELF_BASE.keys() + ["elf_ranger"] + Skins.BLACK_SUN.keys():
 			var path: String = Skins.path(str(skin["id"]), str(key))
 			if not path.is_empty(): paths[path] = true
-	require(paths.size() == 6, "Incomplete authored costume inventory")
+	require(paths.size() == 21, "Incomplete authored costume inventory")
 	var cells := 0
 	for path in paths:
 		var texture: Texture2D = load(path)
@@ -58,7 +58,7 @@ func _inventory() -> void:
 				signatures[hash(tile.get_data())] = true
 				cells += 1
 			require(signatures.size() == 8, "Repeated costume frames")
-	require(cells == 288 and Skins.tint("restless").a < 1.0 and Skins.spectral("restless"), "Missing spectral presentation or authored cells")
+	require(cells == 1008 and Skins.tint("restless").a < 1.0 and Skins.spectral("restless"), "Missing spectral presentation or authored cells")
 
 func _persistence() -> void:
 	var profile = Profile.new(prefix + "-account")
@@ -84,6 +84,17 @@ func _persistence() -> void:
 	loadout = Loadout.new(prefix + "-legacy")
 	require(loadout.equipped(0, profile) == "classic" and loadout.equipped(1, profile) == "classic" and loadout.equipped(2, profile) == "classic", "Invalid IDs/races or locked factions escape runtime validation")
 	profile.total_xp = Profile.xp_for_level(10)
+	var legacy_void = Loadout.new(prefix + "-legacy")
+	legacy_void.selected[3] = "classic"
+	require(legacy_void.equipped(3, profile) == "black_sun" and Skins.valid_for("classic", 3), "Existing Voidborn loadouts do not migrate to the new base costumes")
+	var elf_roles := {}
+	var resolver = Game.new()
+	for role in 4:
+		elf_roles[resolver._character_key_for_race(2, mini(role, 2), role == 3)] = true
+	resolver.free()
+	require(elf_roles.size() == 4, "Elven carrier, scout, saboteur and defender still share a character model")
+	for key in Skins.BLACK_SUN:
+		require(Skins.path("black_sun", key) != Skins.path("forgotten", key), "Voidborn styles share a recoloured animation sheet")
 	require(loadout.equipped(2, profile) == "moonwake" and Skins.available("black_sun", 3, profile) and not Skins.available("forgotten", 3, profile), "Level and campaign requirements are not enforced together")
 	var denied = Loadout.new("user://missing-skins-directory/wardrobe.cfg")
 	require(denied.equip(0, "royal_oath", profile) == "save_failed" and denied.selected.is_empty(), "Failed wardrobe write is not rolled back")

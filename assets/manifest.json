@@ -108,6 +108,24 @@
         768
       ]
     },
+    "assets/epic/animations/elf_carrier_sheet.png": {
+      "bytes": 1538487,
+      "git_blob_sha1": "481dbf8b619e9e77d6f13fb431779fc97cd0802e",
+      "sha256": "1ddf1c71ee9f0235a7abf9ba8ddef45a17d8e545c7002aff0a851b83f6290a00",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/animations/elf_defender_sheet.png": {
+      "bytes": 1529964,
+      "git_blob_sha1": "3cf9d063e3b36e19161f1910ed68a71883dd562d",
+      "sha256": "ee32e25718504c3766bf655f3cbb81767e916b7b244467f3a729e0b90fd59f44",
+      "size": [
+        1024,
+        768
+      ]
+    },
     "assets/epic/animations/elf_ranger_sheet.png": {
       "bytes": 1058428,
       "git_blob_sha1": "460639c57731014410f948debf3e05fc85cce884",
@@ -121,6 +139,15 @@
       "bytes": 1641935,
       "git_blob_sha1": "3587dc4aeaacda6c2691e717a45341d68f8fc083",
       "sha256": "b74c03f7b0e58d0559887e7537e3ce80a49a049655201d5cf15d50f2817b44d8",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/animations/elf_saboteur_sheet.png": {
+      "bytes": 1302385,
+      "git_blob_sha1": "2754773539274d30e7c0bdce185c036ba4468e9a",
+      "sha256": "56cb66a1bac9f2735ed519625c810855d11a7e921824e6c89e1ec9c61e9b0889",
       "size": [
         1024,
         768
@@ -245,6 +272,78 @@
         768
       ]
     },
+    "assets/epic/skins/forgotten_collector.png": {
+      "bytes": 2084091,
+      "git_blob_sha1": "24d30f13da58e6574e306109c3220c30f8c6136d",
+      "sha256": "1d158b8a609acb0c44a93520c6dfa366fcdff28cf26d6c5cffce560ea4b2aaad",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/forgotten_sentinel.png": {
+      "bytes": 2085051,
+      "git_blob_sha1": "90cd6285c270f260c5a50e3a3450b915ec65a602",
+      "sha256": "852e1b3e44827d536adae4b3954e43051e51c9191e40ee26f758b16e30b7dc8a",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/forgotten_stalker.png": {
+      "bytes": 1786112,
+      "git_blob_sha1": "22ba7edf83fd580ab8556d9a270577ca20b99f54",
+      "sha256": "040b15b5cae093b4d4eb9ddb9cf8630c3008a51f676583b8dc77724cf40ddcdf",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/forgotten_weaver.png": {
+      "bytes": 2007572,
+      "git_blob_sha1": "18944652acbad76ad74fded9b461722a5a504384",
+      "sha256": "8fd7cc608597b359cdd71abc6c7532c67264743f2271774945d94e610bd2f34f",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/moonwake_carrier.png": {
+      "bytes": 1701570,
+      "git_blob_sha1": "13ddec7cf508f786f480e77c212c19687b554f29",
+      "sha256": "a2bed223e1b156a3a48dc0ec07ce20e3f01bf562bc605a7cb2d61e73602763ff",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/moonwake_defender.png": {
+      "bytes": 2126686,
+      "git_blob_sha1": "5aa966fe0753b617a39c4d7851e6863853668abf",
+      "sha256": "7893444c4a1294e8d18c4c45ddfc9664586b4eab1eb51492e4cc9a21d145fe4b",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/moonwake_ranger.png": {
+      "bytes": 2211314,
+      "git_blob_sha1": "d75ff60a959d89b0e259f059b87dc5cb9867fd4e",
+      "sha256": "75543aa99a82e7fda79bd4d0f917bfc50ba250fd4aebfa42e600ba8b8fd8db6e",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/moonwake_saboteur.png": {
+      "bytes": 1875769,
+      "git_blob_sha1": "636e5c366775dc818bb1d4311a4d5f03bae15b62",
+      "sha256": "e8f9fb71e346cfdf1f9fc1a84c03f7e52b4f075933b2fe085f8805d8ddb56550",
+      "size": [
+        1024,
+        768
+      ]
+    },
     "assets/epic/skins/royal_carrier.png": {
       "bytes": 1421460,
       "git_blob_sha1": "900e548dc3691a2344bdc10067abb386cb87d0c4",
@@ -267,6 +366,42 @@
       "bytes": 1579869,
       "git_blob_sha1": "98bfd5cbd9d87d85a2688dc9fa78307e6ecb3cb2",
       "sha256": "2dc03b8a28543b5e8a42672ea8519b07a988060db0b7d7d9c9dab5513ed5f2ad",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/sun_collector.png": {
+      "bytes": 1585854,
+      "git_blob_sha1": "23cf54978044fe3fd1100bd2f1e1e49002d9ef04",
+      "sha256": "d21e5411d66101b959baf5593212ca602daccbff538b362492bd9c30eea31ba8",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/sun_sentinel.png": {
+      "bytes": 1558790,
+      "git_blob_sha1": "fcb65d1ebd109d36d490267e4528c8845ad0e85d",
+      "sha256": "fc4c4f3f9359271f13f04d9eaa29d473d2de0c15e226459ac6ef1a57a147fc56",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/sun_stalker.png": {
+      "bytes": 1609685,
+      "git_blob_sha1": "7dd71c727ebf758108fbbd066862393a105c6b9e",
+      "sha256": "48cdbc75c171f92d616cf02e0cc3f6edb40d926d4fa450ff6c5f9e63a3c364d0",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/sun_weaver.png": {
+      "bytes": 1816933,
+      "git_blob_sha1": "5c4765ece994152e0659233447ea6058e5637549",
+      "sha256": "94f41ccc5c9a8f211da95d76e6dcbf95f98219b2d1c71eede7be5b57347ed459",
       "size": [
         1024,
         768
@@ -477,6 +612,21 @@
       "bytes": 573658,
       "git_blob_sha1": "9825324bf85179e89391a19434ef91200dcc938f",
       "sha256": "a6f0ee104be9e5fccfb3935d071eb93fbbab9118bfbafec0524c3b721ee3e29f"
+    },
+    "assets/epic/world/campaign_feast.jpg": {
+      "bytes": 654596,
+      "git_blob_sha1": "77563f4f174203b9d8c50a11f6f40a00f3e2703c",
+      "sha256": "4af8cbefd3ec42b7a6c8a153735269502aea4e9a09381da98383e0d3965b38a4"
+    },
+    "assets/epic/world/campaign_market.jpg": {
+      "bytes": 788170,
+      "git_blob_sha1": "0d2389b16c53b0c46dcd3744eb2fbeea8e3abe13",
+      "sha256": "bcd7d99d09f1842bccd05dde91e36fec53df2cd7bd38e6a6612298297c1f248d"
+    },
+    "assets/epic/world/campaign_mint.jpg": {
+      "bytes": 565853,
+      "git_blob_sha1": "38243238bd9d1d21104bbcc6267e9e4a438bbdc3",
+      "sha256": "2b78942aaee1985c371e46f9368e8a568856573f07409f0f90075973717a806d"
     },
     "assets/epic/world/campaign_vargheim.jpg": {
       "bytes": 503444,

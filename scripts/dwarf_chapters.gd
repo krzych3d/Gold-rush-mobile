@@ -1,12 +1,12 @@
 extends RefCounted
 ## Chapters III–VII. All mechanical values are consumed by campaign_runtime.gd.
 const MISSIONS = [
-	{"id": "dwarf_coin", "race": 0, "level": 1, "requires": "dwarf_mountain", "map": "dwarves", "enemy": 0, "waves": 4, "target": 240, "gold": 1500, "rule": "debt", "portrait": "borin",
+	{"id": "dwarf_coin", "race": 0, "level": 1, "requires": "dwarf_mountain", "map": "dwarves", "enemy": 0, "waves": 4, "target": 240, "gold": 1500, "rule": "debt", "lanes": [1], "portrait": "borin",
 	"title": ["Cena jednej monety", "The Price of One Coin"],
-	"objective": ["Dostarcz 240 złota pamięci w 4 falach. Każde wydane 100 złota daje nowym wrogom +8% PŻ (maks. +80%).", "Deliver 240 memory gold within 4 waves. Every 100 gold spent gives new enemies +8% HP (up to +80%)."],
+	"objective": ["Przeprowadź konwój jedyną czynną, środkową linią. Dostarcz 240 złota pamięci w 4 falach. Każde wydane 100 złota daje nowym wrogom +8% PŻ (maks. +80%).", "Lead a convoy through the only open middle lane. Deliver 240 memory gold within 4 waves. Every 100 gold spent gives new enemies +8% HP (up to +80%)."],
 	"setting": ["Mennica Imion • po odkryciu podziemnych komór", "The Mint of Names • after the discovery below"],
 	"recap": ["Złoto z komór zachowało głosy zmarłych zużywanych przez kapłanów. Wysokie odsetki Vargheim mają cenę, której nikt nie podawał w rachunkach. Thorgar i Borin docierają do mennicy, aby odnaleźć rejestr przyjętych monet i ustalić, kto podpisał rozkazy.", "The chamber gold preserved the voices of dead people consumed by the priests. Vargheim’s generous interest has a cost no account ever recorded. Thorgar and Borin reach the mint to find the register of name-coins and learn who signed the orders."],
-	"briefing": ["Wynieś i dostarcz 240 złota pamięci w najwyżej czterech falach. Każde wydane 100 złota zwiększa PŻ nowo przybywających wrogów o 8%, do maksymalnie 80%. Zakupy nie wzmacniają wstecz już obecnych wrogów. Odsetki nie zwiększają długu i nie liczą się jako dostawa.", "Bring home 240 memory gold within four waves. Every 100 gold spent raises the HP of newly arriving enemies by 8%, up to 80%. Purchases do not strengthen enemies already present. Interest neither increases the debt nor counts as delivered gold."],
+	"briefing": ["Borin zawalił boczne kładki, aby odciąć kapłanów. Obie armie, zakupy i darmowe oddziały mogą korzystać wyłącznie ze środkowej linii. Wynieś i dostarcz 240 złota pamięci w najwyżej czterech falach. Każde wydane 100 złota zwiększa PŻ nowo przybywających wrogów o 8%, do maksymalnie 80%. Zakupy nie wzmacniają wstecz już obecnych wrogów. Odsetki nie zwiększają długu i nie liczą się jako dostawa.", "Borin has collapsed the side bridges to cut off the priests. Both armies, purchases and free units can use only the middle lane. Bring home 240 memory gold within four waves. Every 100 gold spent raises the HP of newly arriving enemies by 8%, up to 80%. Purchases do not strengthen enemies already present. Interest neither increases the debt nor counts as delivered gold."],
 	"intro": ["""W piecach mennicy nie pali się węgiel. Ciepło płynie ze złotych naczyń, nad którymi wiszą tabliczki z nazwiskami. Borin rozpoznaje rozwiązania własnego mistrza. Przez lata naprawiał przewody odprowadzające to ciepło do domów; nigdy nie pytał, dlaczego kuźnia nie potrzebuje opału.
 
 Borin: Matryce są jeszcze ciepłe. Ktoś wyszedł tuż przed nami.
@@ -18,6 +18,11 @@ Głos z prasy: Strażnik przynosi monetę. Korona bierze na siebie dług. Kiedy 
 Z kanałów wychodzą strażnicy z pustymi oczodołami. Ich zbroje zrastają się z kolejnymi warstwami złota. Borin odczytuje na prasie runę z królewskich rachunków: zakup budzi nowego wierzyciela. Zwykłe oszczędzanie nie odblokuje rejestru; trzeba także wynieść zapisane monety.
 
 Thorgar: Przywieźliśmy tu zmarłych. Teraz zabierzemy stąd dowody.
+Borin: Dwie boczne kładki runęły. Przeciąłem łańcuchy, żeby kapłani nie zamknęli nas za pieczęcią. Został tylko środkowy most.
+Thorgar: A ludzie po drugiej stronie?
+Borin: Policzymy ich, kiedy otworzymy rejestr.
+Thorgar: Nie. Tym razem policzymy ich, zanim wydamy następny rozkaz.
+
 Borin: Wybieraj wydatki, bracie. Potrzebujemy drogi powrotnej, ale każda nowa zapłata uzbroi tych, którzy dopiero nadejdą. Odsetki nie uruchamiają runy. Nikt nie odda nam wydanego złota.""", """The mint’s furnaces burn no coal. Their heat flows from golden vessels labelled with family names. Borin recognises his teacher’s designs. For years he maintained the pipes carrying this warmth into people’s homes; he never asked why the forge needed no fuel.
 
 Borin: The dies are still warm. Someone left just before we arrived.
@@ -60,12 +65,12 @@ Eira: I have no fever now. Break my coin, Father. Do not find me another body. O
 Borin: Do not break it beside a furnace. The coin is bound to the rest of the vault. We must lift the royal seal first. The register points to the Ancestors’ Hall. The funeral feast is being held there tonight.
 
 Someone has added a list of living people whose coins must feed the furnaces before winter. Thorgar recognises his guards. He takes the whole book. He goes to the feast bearing his own share of the blame, not as an innocent arriving to accuse."""]},
-	{"id": "dwarf_feast", "race": 0, "level": 1, "requires": "dwarf_coin", "map": "dwarves", "enemy": 0, "waves": 4, "target": 0, "gold": 1600, "rule": "boss", "boss_hp": 440, "boss_name": ["Król bez twarzy", "The Faceless King"], "portrait": "thorgar",
+	{"id": "dwarf_feast", "race": 0, "level": 1, "requires": "dwarf_coin", "map": "dwarves", "enemy": 0, "waves": 4, "target": 0, "gold": 1600, "rule": "boss", "ancestors": true, "boss_hp": 440, "boss_name": ["Król bez twarzy", "The Faceless King"], "portrait": "thorgar",
 	"title": ["Uczta bez twarzy", "The Faceless Feast"],
-	"objective": ["Pokonaj Króla bez twarzy w 4 falach. Jego rany pozostają między falami. Poniżej połowy PŻ przyspiesza o 35%.", "Defeat the Faceless King within 4 waves. His wounds persist between waves. Below half HP he moves 35% faster."],
+	"objective": ["Pokonaj Króla bez twarzy w 4 falach. Zabici wrogowie powracają w następnej fali (maks. 4; 65% PŻ), każdy tylko raz. Jego rany pozostają między falami. Poniżej połowy PŻ przyspiesza o 35%.", "Defeat the Faceless King within 4 waves. Killed enemies return next wave (up to 4, 65% HP), each only once. His wounds persist between waves. Below half HP he moves 35% faster."],
 	"setting": ["Sala Przodków • uczta pogrzebowa", "The Ancestors’ Hall • the funeral feast"],
 	"recap": ["Rejestr mennicy dowiódł udziału obu braci w działaniu skarbca. Eira poprosiła ojca, by pozwolił jej odejść. Borin ostrzegł, że samo rozbicie monety przy działającej pieczęci niczego nie uwolni. Klucz do pieczęci jest w Sali Przodków, gdzie kapłani przywołują królewskie przysięgi.", "The mint’s register proved that both brothers helped sustain the vault. Eira asked her father to let her go. Borin warned that breaking her coin while the seal remains active will free nobody. The seal’s key lies in the Ancestors’ Hall, where the priests summon the royal oaths."],
-	"briefing": ["Pokonaj Króla bez twarzy w najwyżej czterech falach. Zapowiedź w górnym panelu podaje jego linię. Boss zachowuje rany między falami; poniżej połowy PŻ przyspiesza o 35%. Łącz sidła, obrońców i wieżyczki, a po fali sprawdzaj następną trasę. Dostawy złota nie są warunkiem tej misji.", "Defeat the Faceless King within four waves. The upper HUD announces his lane. His wounds persist between waves; below half HP he moves 35% faster. Combine snares, defenders and towers, and check his next route after each wave. Gold deliveries are not required for this mission."],
+	"briefing": ["Pokonaj Króla bez twarzy w najwyżej czterech falach. Zapowiedź w górnym panelu podaje jego linię. Boss zachowuje rany między falami; poniżej połowy PŻ przyspiesza o 35%. Łącz sidła, obrońców i wieżyczki, a po fali sprawdzaj następną trasę. Dostawy złota nie są warunkiem tej misji. Każdy zabity zwykły wróg dokłada jednego przodka do następnej fali, do czterech. Powracający mają 65% PŻ, są wolniejsi i nie powstają drugi raz. Licznik w HUD pokazuje kolejny orszak.", "Defeat the Faceless King within four waves. The upper HUD announces his lane. His wounds persist between waves; below half HP he moves 35% faster. Combine snares, defenders and towers, and check his next route after each wave. Gold deliveries are not required for this mission. Each ordinary enemy killed adds one ancestor to the next wave, up to four. They have 65% HP, move more slowly and never rise a second time. The HUD shows the next procession."],
 	"intro": ["""Przy stole stoją zbroje nieżyjących strażników. Wśród nich siedzą żywi kapłani, z twarzami zasłoniętymi złotem. Na miejscu króla nie ma ciała z dzisiejszego pogrzebu. Jest pusta korona i maska, która mówi jednocześnie wieloma głosami.
 
 Borin: Nie wskrzesili pogrzebanego króla. Zebrali tutaj wszystkie przysięgi złożone koronie. Ta postać pilnuje ich zamiast człowieka. Dopóki trwa, pieczęć uzna każde otwarcie skarbca za zdradę.
@@ -77,6 +82,10 @@ Król bez twarzy: Usłyszałeś to dopiero, gdy przemówiła twoja córka.
 Thorgar nie zaprzecza. Kładzie otwarty rejestr na stole; kapłan odsuwa od siebie stronę z imieniem własnej matki. Maska obraca się w stronę bram. Na jednej z trzech dróg zapalają się runy królewskiego orszaku.
 
 Thorgar: Nie zasłużyłem na ich wdzięczność. Ale mogę przestać wykonywać ten rozkaz.
+Borin: Rozpoznałem ludzi przy stole. Gdy ich zabijemy, maska wezwie ich ponownie przy następnym dzwonie. Mogę zgasić tylko cztery świece; każdy z nich wróci najwyżej raz. Nie myl ciszy z końcem.
+
+Eira: Tato, ten król nie ma twarzy, bo każdą już komuś obiecał. Twoją też.
+
 Borin: Utrzymaj go pod ostrzałem. Jeśli odejdzie po fali, wróci inną drogą z tymi samymi ranami. Przy połowie sił rzuci się naprzód. Nie zostawiaj wtedy samotnej wieży.""", """The dead guards’ armour stands around the table. Living priests sit among it with their faces covered in gold. The king’s place holds no body from today’s funeral. There is an empty crown and a mask speaking with many voices at once.
 
 Borin: They have not raised the buried king. They gathered every oath sworn to the Crown. This figure enforces them in his place. While it stands, the seal treats any opening of the vault as treason.
@@ -88,6 +97,10 @@ Faceless King: You heard that only when your own daughter spoke.
 Thorgar does not deny it. He lays the open register on the table; a priest pushes away the page bearing his own mother’s name. The mask turns towards the gates. Royal procession runes light up one of the three roads.
 
 Thorgar: I have earned no gratitude from them. But I can stop carrying out this order.
+Borin: I recognised the people at the table. Kill them and the mask calls them back at the next bell. I can extinguish only four candles; each can return just once. Do not mistake silence for an ending.
+
+Eira: Father, that king has no face because he has promised every face to someone else. Yours too.
+
 Borin: Keep it under fire. If it withdraws after a wave, it returns along another road with the same wounds. At half strength it will rush forward. Do not leave a tower to face it alone."""],
 	"mid": ["""Maska odsuwa się od korony. Pod nią nie ma twarzy. W miękkim złocie odciśnięto małą dłoń, jak na tabliczkach, którymi dzieci podpisują pierwszą przysięgę.
 

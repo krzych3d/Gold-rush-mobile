@@ -35,6 +35,7 @@ var campaign_index := -1
 var campaign_delivered := 0
 var campaign_overlay: Control
 const CAMPAIGN_MENU_META := "vault_wars_open_campaign"
+const CAMPAIGN_LAUNCH_META := "vault_wars_launch_chapter"
 var tutorial_mode := false
 var tutorial_coach
 var tutorial_session: Control
@@ -73,6 +74,7 @@ var wardrobe = CosmeticLoadout.new()
 var reward_ads
 var wardrobe_overlay: Control
 var skin_atlases: Dictionary = {}
+var modern_atlases: Dictionary = {}
 var account_match_id := ""
 var account_battle_seconds := 0.0
 var account_finished_waves := 0
@@ -258,7 +260,7 @@ func _ready() -> void:
 			if special_tex != null and special_tex.get_size() == Vector2(1024, 768):
 				special_animation_atlases[name] = special_tex
 	for name in ["void_sentinel", "void_stalker", "void_collector", "void_weaver"]:
-		var void_path: String = "res://assets/epic/animations/%s_sheet.png" % name
+		var void_path: String = Skins.base_path(name)
 		if ResourceLoader.exists(void_path):
 			var void_tex := load(void_path) as Texture2D
 			if void_tex != null and void_tex.get_size() == Vector2(1024, 768):
@@ -535,7 +537,13 @@ func _ready() -> void:
 	battle_shell.legacy_root = root
 	add_child(battle_shell)
 	if not tutorial_mode:
-		_show_main_menu()
+		if get_tree().has_meta(CAMPAIGN_LAUNCH_META):
+			var next: int = int(get_tree().get_meta(CAMPAIGN_LAUNCH_META))
+			get_tree().remove_meta(CAMPAIGN_LAUNCH_META)
+			if StoryCampaign.unlocked(account, next):
+				call_deferred("_start_campaign", next)
+			else: _show_main_menu()
+		else: _show_main_menu()
 		if get_tree().has_meta(CAMPAIGN_MENU_META):
 			get_tree().remove_meta(CAMPAIGN_MENU_META)
 			call_deferred("_open_campaign")
@@ -587,6 +595,7 @@ func _start_campaign(index: int) -> void:
 	_close_campaign_overlay()
 	var mission: Dictionary = StoryCampaign.MISSIONS[index]
 	campaign_index = index
+	account.remember_campaign(str(mission["id"]))
 	campaign_delivered = 0
 	campaign_state = CampaignRuntime.new(index, mission, account.campaign_choices)
 	campaign_choice_pending = false
@@ -620,6 +629,8 @@ func _campaign_hud() -> String:
 	if campaign_state != null:
 		var status: String = StoryCampaign.copy("Fala %d/%d", "Wave %d/%d") % [wave, int(data["waves"])]
 		match campaign_state.rule():
+			"treasury":
+				return status + StoryCampaign.copy(" • Skarbiec %d/%d • czas %.0f s", " • Treasury %d/%d • time %.0f s") % [campaign_delivered, int(data["target"]), campaign_state.battle_seconds]
 			"heist":
 				var state: String = StoryCampaign.copy("W KOMORZE", "IN THE CHAMBER") if campaign_state.artifact_state == "vault" else StoryCampaign.copy("W DRODZE", "IN TRANSIT") if campaign_state.artifact_state == "carried" else StoryCampaign.copy("DOSTARCZONY", "DELIVERED")
 				return status + StoryCampaign.copy(" • Kamień %d/1 • alejka %d • %s", " • Stone %d/1 • lane %d • %s") % [1 if campaign_state.artifact_state == "delivered" else 0, campaign_state.artifact_lane() + 1, state]
@@ -628,13 +639,15 @@ func _campaign_hud() -> String:
 			"escort":
 				return status + StoryCampaign.copy(" • Ocaleni %d/%d • eskorta: %d", " • Saved %d/%d • escort lane: %d") % [campaign_state.rescued, int(data["target"]), campaign_state.boss_lane(wave) + 1]
 			"debt":
-				return status + StoryCampaign.copy(" • Pamięć %d/%d • wróg +%d%% PŻ", " • Memory %d/%d • enemy +%d%% HP") % [campaign_delivered, int(data["target"]), roundi((campaign_state.enemy_multiplier() - 1.0) * 100)]
+				return status + StoryCampaign.copy(" • Tylko linia 2 • Pamięć %d/%d • wróg +%d%% PŻ", " • Only lane 2 • Memory %d/%d • enemy +%d%% HP") % [campaign_delivered, int(data["target"]), roundi((campaign_state.enemy_multiplier() - 1.0) * 100)]
 			"boss", "siege", "collapse":
 				var boss: String = StoryCampaign.copy(" • Boss %.0f/%.0f • linia %d", " • Boss %.0f/%.0f • lane %d") % [campaign_state.boss_health, campaign_state.boss_max, campaign_state.boss_lane(wave) + 1]
 				if int(data["target"]) > 0:
 					boss += StoryCampaign.copy(" • Pamięć %d/%d", " • Memory %d/%d") % [campaign_delivered, int(data["target"])]
 				if campaign_state.danger_lane(wave) >= 0:
 					boss += StoryCampaign.copy(" • Zagrożenie: %d", " • Danger: %d") % [campaign_state.danger_lane(wave) + 1]
+				if bool(data.get("ancestors", false)):
+					boss += StoryCampaign.copy(" • Powróci %d/4", " • %d/4 will return") % campaign_state.next_ancestors.size()
 				return status + boss
 	if int(data["target"]) > 0:
 		return StoryCampaign.copy("Pamięć %d/%d • fala %d/%d • szczelina: %d", "Memory %d/%d • wave %d/%d • fissure: %d") % [
@@ -660,7 +673,7 @@ func _save_campaign_victory(choice: String = "") -> void:
 	var mission: Dictionary = StoryCampaign.MISSIONS[campaign_index]
 	var key: String = str(mission.get("decision", ""))
 	var value: String = str(account.campaign_choices.get(key, choice))
-	account_reward = account.claim_campaign(str(mission["id"]), account_finished_waves, account_battle_seconds,
+	account_reward = account.claim_campaign(str(mission["id"]), account_finished_waves + (1 if account_wave_active else 0), account_battle_seconds,
 		campaign_state.stars(self) if campaign_state != null else 1, key, value)
 
 func _choose_campaign_ending(choice: String) -> void:
@@ -690,7 +703,22 @@ func _spend_gold(side: int, amount: int) -> void:
 	if side == 0 and campaign_state != null and campaign_index >= 0:
 		campaign_state.record_spending(amount)
 
+func _continue_campaign() -> void:
+	if not campaign_won or campaign_choice_pending or account_reward.get("status") == "save_failed": return
+	var next: int = StoryCampaign.next_chapter_index(campaign_index)
+	if next >= 0 and StoryCampaign.unlocked(account, next):
+		get_tree().set_meta(CAMPAIGN_LAUNCH_META, next)
+		get_tree().reload_current_scene()
+	else: _return_to_campaign()
+
+func _retry_campaign() -> void:
+	if campaign_index < 0 or phase != "END": return
+	get_tree().set_meta(CAMPAIGN_LAUNCH_META, campaign_index)
+	get_tree().reload_current_scene()
+
 func _return_to_campaign() -> void:
+	if campaign_index >= 0:
+		get_tree().set_meta("vault_wars_chronicle_race", int(StoryCampaign.MISSIONS[campaign_index]["race"]))
 	get_tree().set_meta(CAMPAIGN_MENU_META, true)
 	get_tree().reload_current_scene()
 
@@ -962,6 +990,7 @@ func _change_race() -> void:
 	_refresh()
 
 func _select_lane(index: int) -> void:
+	if not _campaign_lane_open(index): return
 	if not _tutorial_allows("lane:%d" % index):
 		return
 	lane = index
@@ -1083,7 +1112,11 @@ func _buy_guard() -> void:
 	_set_message("Defender assigned to lane %d", [(lane + 1)])
 	_refresh()
 
+func _campaign_lane_open(path: int) -> bool:
+	return campaign_index < 0 or campaign_state == null or campaign_state.lane_open(path)
+
 func purchase_guard(side: int, path: int, reserve: int = 0) -> bool:
+	if not _campaign_lane_open(path): return false
 	if not _tutorial_allows("guard"):
 		return false
 	var count: int = guard_count(side, path)
@@ -1193,6 +1226,7 @@ func _buy_unit(kind: int) -> void:
 	_refresh()
 
 func purchase_unit(side: int, path: int, kind: int, reserve: int = 0) -> bool:
+	if not _campaign_lane_open(path): return false
 	if not _tutorial_allows("unit:%d" % kind):
 		return false
 	var lane_count := 0
@@ -1225,6 +1259,7 @@ func _buy_trap(kind: int) -> void:
 	_refresh()
 
 func purchase_trap(side: int, path: int, kind: int, reserve: int = 0) -> bool:
+	if not _campaign_lane_open(path): return false
 	if not _tutorial_allows("trap:%d" % kind):
 		return false
 	var lane_count := 0
@@ -1245,6 +1280,7 @@ func purchase_trap(side: int, path: int, kind: int, reserve: int = 0) -> bool:
 	return true
 
 func _bot_prepare() -> void:
+	if campaign_index >= 0 and campaign_state != null and campaign_state.rule() == "treasury": return
 	prepare_strategy(1, "adaptive")
 
 func lane_defense(side: int, path: int) -> float:
@@ -1258,8 +1294,9 @@ func lane_defense(side: int, path: int) -> float:
 	return strength
 
 func weakest_lane(side: int) -> int:
-	var best: int = rng.randi_range(0, 2)
+	var best: int = int(campaign_state.mission["lanes"][0]) if campaign_index >= 0 and campaign_state != null and campaign_state.mission.has("lanes") else rng.randi_range(0, 2)
 	for path in 3:
+		if not _campaign_lane_open(path): continue
 		if lane_defense(side, path) < lane_defense(side, best):
 			best = path
 	return best
@@ -1316,6 +1353,7 @@ func prepare_strategy(side: int, strategy: String) -> void:
 			purchase_trap(side, path, 0, reserve + 250)
 	var greatest_threat := -INF
 	for path in 3:
+		if not _campaign_lane_open(path): continue
 		var threat: float = float(previous_raids[1 - side][path]) * 1.5 - lane_defense(side, path)
 		if threat > greatest_threat:
 			greatest_threat = threat
@@ -1375,6 +1413,7 @@ func launch_wave() -> void:
 	previous_kinds = [[0, 0, 0], [0, 0, 0]]
 	for side in 2:
 		for path in 3:
+			if not _campaign_lane_open(path): continue
 			for n in Rules.free_units(wave):
 				_spawn(side, path, -1, -float(n) * 0.07)
 		for index in orders[side].size():
@@ -1607,7 +1646,11 @@ func _check_vaults() -> bool:
 			_finish_campaign(false)
 			return true
 		# The enemy is a supernatural source, not the mission objective.
-		if gold[1] <= 0:
+		if campaign_state != null and campaign_state.rule() == "treasury":
+			if campaign_state.victory(campaign_delivered, wave):
+				_finish_campaign(true)
+				return true
+		elif gold[1] <= 0:
 			gold[1] = 600
 		return false
 	if gold[0] > 0 and gold[1] > 0:
@@ -1756,7 +1799,9 @@ func _navigate_back() -> void:
 		return
 	if is_instance_valid(campaign_overlay):
 		if campaign_overlay.mode == "menu":
-			_close_campaign_overlay()
+			var browser = campaign_overlay.find_child("CampaignBrowser", true, false)
+			if browser != null and browser.race >= 0: browser.show_stories()
+			else: _close_campaign_overlay()
 		elif campaign_overlay.mode == "result" and not campaign_choice_pending:
 			_return_to_campaign()
 		return
@@ -1805,7 +1850,7 @@ func _end_wave() -> void:
 	# Only the first 1000 coins earn interest: wealth cannot grow exponentially.
 	var gold_before_interest: Array = gold.duplicate()
 	for side in 2:
-		var payout: int = Rules.interest_payout(gold[side], side_race(side), side_bank(side))
+		var payout: int = 0 if side == 1 and campaign_index >= 0 and campaign_state != null and campaign_state.rule() == "treasury" else Rules.interest_payout(gold[side], side_race(side), side_bank(side))
 		interest_last[side] = payout
 		gold[side] += payout
 	for guard in guards:
@@ -1905,6 +1950,7 @@ func _refresh() -> void:
 		_update_original_raid_skin()
 	for i in 3:
 		controls[i].text = ("◆  " if i == lane else "") + L10n.t("LANE %d") % (i + 1)
+		controls[i].disabled = not _campaign_lane_open(i)
 		controls[i].modulate = Color.WHITE
 	# Epic.button allocates several StyleBoxTextures and recalculates fonts.
 	# The selected lane is the only time these three skins actually change.
@@ -2336,7 +2382,7 @@ func _character_key_for_race(race: int, kind: int, is_guard: bool = false) -> St
 		1:
 			return "goblin_raider" if is_guard or role != 2 else "goblin_saboteur"
 		2:
-			return "elf_ranger" if is_guard or role != 2 else "arcane_mage"
+			return "elf_defender" if is_guard else ["elf_ranger", "elf_carrier", "elf_saboteur"][role]
 		3:
 			if is_guard:
 				return "void_sentinel"
@@ -2344,6 +2390,10 @@ func _character_key_for_race(race: int, kind: int, is_guard: bool = false) -> St
 	return "goblin_raider"
 
 func _character_atlas(key: String) -> Texture2D:
+	var modern: String = Skins.base_path(key)
+	if not modern.is_empty() and ResourceLoader.exists(modern):
+		if not modern_atlases.has(key): modern_atlases[key] = load(modern) as Texture2D
+		return modern_atlases[key]
 	match key:
 		"dwarf_defender": return atlas_dwarf_defender
 		"dwarf_carrier": return atlas_dwarf_carrier
@@ -2443,6 +2493,7 @@ func _actor_appearance(actor: Dictionary, is_guard: bool = false) -> Dictionary:
 	var skin: String = "classic" if tutorial_mode or side != 0 else _equipped_skin(side_race(side))
 	if campaign_index >= 0:
 		skin = Skins.campaign_skin(campaign_index, side, int(actor.get("campaign_rebirth_wave", -1)) >= 0)
+		if bool(actor.get("campaign_ancestor", false)): skin = "restless"
 		if campaign_index == 6 and bool(actor.get("campaign_boss", false)):
 			# The Echo is Thorgar's memory, although its combat rules are Voidborn.
 			key = "dwarf_defender"
@@ -2834,7 +2885,7 @@ func _draw_attack_effect(p: Vector2, character_key: String, facing: float, frien
 	var tip := p + Vector2(facing * 19.0, -48.0)
 	var faction_color := Color("81dfff", 0.72 * energy) if friendly else Color("ff8b6e", 0.72 * energy)
 	var spectral_color := Color("8affed", 0.75 * energy)
-	if character_key == "arcane_mage" or character_key == "void_weaver":
+	if character_key in ["arcane_mage", "void_weaver", "elf_saboteur"]:
 		var spell_color: Color = spectral_color if Skins.spectral(skin) else Color("ffcf79", 0.7 * energy) if skin in ["royal_oath", "mintbound"] else Color("c49bff", 0.7 * energy)
 		arena.draw_arc(tip, 14.0 + 17.0 * progress, 0.0, TAU, 20, spell_color, 2.6)
 		for i in 4:
@@ -2854,7 +2905,7 @@ func _draw_attack_effect(p: Vector2, character_key: String, facing: float, frien
 		for i in 5:
 			var drift: float = float(i) * 1.7 + progress * 3.0
 			arena.draw_circle(tip + Vector2(cos(drift) * 14.0, sin(drift) * 12.0), 3.0 + float(i % 2), Color("9dff80", 0.64 * energy))
-	elif character_key == "dwarf_defender" or character_key == "void_sentinel":
+	elif character_key in ["dwarf_defender", "void_sentinel", "elf_defender"]:
 		arena.draw_arc(tip, 20.0, -1.5 + progress, 0.6 + progress * 2.0, 18, spectral_color if Skins.spectral(skin) else Color("ffd48c", 0.85 * energy), 4.0)
 	elif character_key == "dwarf_carrier" or character_key == "void_collector":
 		arena.draw_arc(tip, 18.0, -0.5 + progress, 1.1 + progress * 1.8, 16, Color("f7c76a", 0.7 * energy), 3.0)

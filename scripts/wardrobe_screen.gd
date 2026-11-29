@@ -96,7 +96,7 @@ func _build() -> void:
 		var balance = preload("res://scripts/currency_balance.gd").new()
 		balance.service = game.reward_ads
 		stack.add_child(balance)
-	var scroll := ScrollContainer.new()
+	var scroll := preload("res://scripts/touch_scroll.gd").new()
 	scroll.name = "WardrobeScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -13,6 +13,12 @@ var wave_damage := 0.0
 var choices: Dictionary = {}
 var artifact_state := "vault"
 var rebirths := 0
+var next_ancestors: Array = []
+var ancestors_spawned := 0
+var battle_seconds := 0.0
+
+func lane_open(path: int) -> bool:
+	return path in mission.get("lanes", [0, 1, 2])
 
 func _init(mission_index: int, data: Dictionary, saved_choices: Dictionary = {}) -> void:
 	index = mission_index
@@ -72,11 +78,32 @@ func try_rebirth(actor: Dictionary, wave: int, guard: bool = false) -> bool:
 	return true
 
 func prepare(game) -> void:
+	if mission.has("lanes"): game.lane = int(mission["lanes"][0])
+	if rule() == "treasury":
+		game.gold[1] = int(mission["target"])
+		# A finite, marked treasury: no purchases/interest or returning enemy loot
+		# may consume or replenish the coins the objective asks the player to steal.
+		for path in 3:
+			game.guards.append({"side": 1, "lane": path, "position": 0.19, "health": 75.0, "max_health": 75.0, "shield": 0.0, "cooldown": 0.0})
 	if rule() == "siege" and choices.get("dwarf_refugees", "") == "open":
 		for path in 3:
 			game.guards.append({"side": 0, "lane": path, "position": 0.19, "health": game.GUARD_HP, "max_health": game.GUARD_HP, "shield": 0.0, "cooldown": 0.0})
 
 func begin_wave(game) -> void:
+	if bool(mission.get("ancestors", false)):
+		var returning: Array = next_ancestors.duplicate(true)
+		next_ancestors.clear()
+		for entry in returning:
+			game._spawn(1, int(entry["lane"]), int(entry["kind"]), -0.10 - float(ancestors_spawned % 4) * 0.04)
+			var revenant: Dictionary = game.units.back()
+			revenant["campaign_ancestor"] = true
+			revenant["health"] = float(revenant["health"]) * 0.65
+			revenant["max_health"] = revenant["health"]
+			revenant["speed"] = float(revenant["speed"]) * 0.85
+			ancestors_spawned += 1
+	if rule() == "treasury":
+		for enemy in game.units:
+			if int(enemy["side"]) == 1: enemy["capacity"] = 0
 	if rule() == "escort":
 		var path: int = boss_lane(game.wave)
 		game._spawn(0, path, 1, 0.96)
@@ -103,6 +130,7 @@ func begin_wave(game) -> void:
 		boss["boss_base_speed"] = 0.020
 
 func tick(game, dt: float) -> void:
+	battle_seconds += maxf(0, dt)
 	if rule() == "undying":
 		for actor in game.units + game.guards:
 			if actor.has("campaign_rising"):
@@ -122,6 +150,8 @@ func tick(game, dt: float) -> void:
 				guard["health"] = float(guard["health"]) - 5.0 * dt
 
 func fallen(unit: Dictionary) -> void:
+	if bool(mission.get("ancestors", false)) and int(unit.get("side", 0)) == 1 and not bool(unit.get("campaign_boss", false)) and not bool(unit.get("campaign_ancestor", false)) and next_ancestors.size() < 4:
+		next_ancestors.append({"lane": int(unit["lane"]), "kind": clampi(int(unit.get("kind", 0)), 0, 2)})
 	if bool(unit.get("campaign_artifact", false)):
 		artifact_state = "vault"
 	if bool(unit.get("campaign_boss", false)) and not boss_defeated:
@@ -150,6 +180,7 @@ func settle(game) -> void:
 
 func victory(delivered: int, wave: int) -> bool:
 	match rule():
+		"treasury": return delivered >= int(mission["target"])
 		"heist": return artifact_state == "delivered"
 		"escort": return rescued >= int(mission["target"])
 		"boss": return boss_defeated

@@ -6,15 +6,16 @@ const SIZE := Vector2(2400.0, 1350.0)
 const ASSETS := [
 	"res://assets/epic/world/campaign_vargheim.jpg",
 	"res://assets/epic/world/campaign_breathing_mountain.jpg",
-	"res://assets/epic/story/forge.jpg",
-	"res://assets/epic/story/throne.jpg",
+	"res://assets/epic/world/campaign_mint.jpg",
+	"res://assets/epic/world/campaign_feast.jpg",
 	"res://assets/epic/world/campaign_vargheim.jpg",
 	"res://assets/epic/story/throne.jpg",
 	"res://assets/epic/world/campaign_breathing_mountain.jpg",
 	"res://assets/epic/story/throne.jpg",
-	"res://assets/epic/story/funeral_city.jpg"
+	"res://assets/epic/story/funeral_city.jpg",
+	"res://assets/epic/world/campaign_market.jpg"
 ]
-const LAYOUTS := [0, 1, 2, 3, 0, 3, 1, 3, 4]
+const LAYOUTS := [0, 1, 2, 5, 0, 3, 1, 3, 4, 6]
 const X_START := 0.105
 const X_END := 0.905
 # Seven equally spaced horizontal stations. Feet, not sprite centers, follow
@@ -33,7 +34,7 @@ const ROAD_Y := [
 	],
 	[
 		[0.480, 0.478, 0.476, 0.476, 0.477, 0.478, 0.482],
-		[0.596, 0.598, 0.600, 0.600, 0.600, 0.598, 0.596],
+		[0.490, 0.490, 0.490, 0.490, 0.490, 0.490, 0.490],
 		[0.726, 0.736, 0.742, 0.742, 0.740, 0.736, 0.726]
 	],
 	[
@@ -45,6 +46,16 @@ const ROAD_Y := [
 		[0.475, 0.474, 0.474, 0.474, 0.474, 0.474, 0.475],
 		[0.586, 0.586, 0.586, 0.586, 0.586, 0.586, 0.586],
 		[0.690, 0.690, 0.690, 0.690, 0.690, 0.690, 0.690]
+	],
+	[
+		[0.465, 0.465, 0.465, 0.465, 0.465, 0.465, 0.465],
+		[0.600, 0.600, 0.600, 0.600, 0.600, 0.600, 0.600],
+		[0.758, 0.758, 0.758, 0.758, 0.758, 0.758, 0.758]
+	],
+	[
+		[0.423, 0.423, 0.423, 0.423, 0.423, 0.423, 0.423],
+		[0.580, 0.580, 0.580, 0.580, 0.580, 0.580, 0.580],
+		[0.750, 0.750, 0.750, 0.750, 0.750, 0.750, 0.750]
 	]
 ]
 
