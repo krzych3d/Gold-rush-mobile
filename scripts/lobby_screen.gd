@@ -7,6 +7,7 @@ const Epic = preload("res://scripts/epic_theme.gd")
 const Battlefields = preload("res://scripts/battlefields.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
 const AccountPanel = preload("res://scripts/account_progress_panel.gd")
+const CurrencyBalance = preload("res://scripts/currency_balance.gd")
 const TutorialLessons = preload("res://scripts/tutorial_lessons.gd")
 const MENU_ART := "res://assets/ui/lobby/epic_vault_menu.png"
 const WORDMARK := "res://assets/ui/lobby/vault_wars_wordmark.png"
@@ -41,6 +42,9 @@ var battlefield_choice: OptionButton
 var battlefield_preview: TextureRect
 var race_pages: BoxContainer
 var account_badge: PanelContainer
+var home_header: HBoxContainer
+var home_logo: TextureRect
+var home_dock: VBoxContainer
 var ad_privacy_button: Button
 var ad_privacy_status: Label
 
@@ -251,35 +255,28 @@ func _clear(node: Node) -> void:
 	live_preview = null
 
 func _build_home() -> void:
-	# Play plus compact learning/reference/settings actions over the existing art.
-	var logo := _image(WORDMARK, 0)
-	logo.name = "MainMenuLogo"
-	logo.anchor_left = 0.09
-	logo.anchor_right = 0.91
-	logo.anchor_top = 0.025
-	logo.anchor_bottom = 0.185
-	add_child(logo)
-	_build_language_switch()
-	if is_instance_valid(game.reward_ads):
-		var wallet_frame := PanelContainer.new()
-		wallet_frame.name = "HomeWallet"
-		wallet_frame.anchor_left = 0.08
-		wallet_frame.anchor_right = 0.62
-		wallet_frame.anchor_top = 0.20
-		wallet_frame.add_theme_stylebox_override("panel", Epic.panel(10))
-		var balance = preload("res://scripts/currency_balance.gd").new()
-		balance.service = game.reward_ads
-		wallet_frame.add_child(balance)
-		add_child(wallet_frame)
+	_build_home_header()
+	home_logo = _image(WORDMARK, 0)
+	home_logo.name = "MainMenuLogo"
+	add_child(home_logo)
+	home_dock = VBoxContainer.new()
+	home_dock.name = "HomeDock"
+	home_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	home_dock.add_theme_constant_override("separation", 12)
+	home_dock.anchor_right = 1.0
+	home_dock.anchor_top = 1.0
+	home_dock.anchor_bottom = 1.0
+	home_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(home_dock)
+	var tagline := _label(L10n.t("TWÓJ SKARBIEC. TWOJA LEGENDA."), 18, GOLD)
+	tagline.name = "HomeTagline"
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Epic.heading(tagline, 20)
+	home_dock.add_child(tagline)
 	footer = VBoxContainer.new()
 	footer.name = "HomeActions"
-	footer.anchor_left = 0.08
-	footer.anchor_right = 0.92
-	footer.anchor_top = 0.77
-	footer.anchor_bottom = 0.965
-	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", 12)
-	add_child(footer)
+	home_dock.add_child(footer)
 	var play_row := HBoxContainer.new()
 	play_row.add_theme_constant_override("separation", 10)
 	footer.add_child(play_row)
@@ -294,15 +291,6 @@ func _build_home() -> void:
 	_quiet_style(_button(navigation, L10n.t("Księga gry"), "OpenCodex", game._show_codex.bind("runner")), "book")
 	_quiet_style(_button(navigation, L10n.t("Ustawienia"), "OpenSettings", game._show_settings), "settings")
 	_quiet_style(_button(navigation, TutorialLessons.text(["Stroje", "Costumes"]), "OpenWardrobe", game._open_wardrobe), "book")
-	var tagline := _label(L10n.t("TWÓJ SKARBIEC. TWOJA LEGENDA."), 18, GOLD)
-	tagline.name = "HomeTagline"
-	tagline.anchor_left = 0.08
-	tagline.anchor_right = 0.92
-	tagline.anchor_top = 0.71
-	tagline.anchor_bottom = 0.76
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Epic.heading(tagline, 20)
-	add_child(tagline)
 	account_badge = AccountPanel.new()
 	account_badge.name = "HomeAccountProgress"
 	account_badge.profile = game.account
@@ -312,19 +300,42 @@ func _build_home() -> void:
 	account_badge.allow_motion = not game.presentation.reduced_motion
 	account_badge.coin_budget = 8 if game.presentation.effective_quality == "battery" else 12
 	account_badge.reward_animation_finished.connect(game._clear_pending_account_reward)
-	add_child(account_badge)
+	home_dock.add_child(account_badge)
+	home_dock.move_child(account_badge, footer.get_index())
 
-func _build_language_switch() -> void:
+func _build_home_header() -> void:
+	home_header = HBoxContainer.new()
+	home_header.name = "HomeHeader"
+	home_header.add_theme_constant_override("separation", 12)
+	add_child(home_header)
+	if is_instance_valid(game.reward_ads):
+		var frame := StyleBoxFlat.new()
+		frame.bg_color = Color("171226", 0.95)
+		frame.border_color = Color("c59762")
+		frame.set_border_width_all(1)
+		frame.set_corner_radius_all(14)
+		frame.content_margin_left = 10
+		frame.content_margin_right = 14
+		frame.content_margin_top = 5
+		frame.content_margin_bottom = 5
+		frame.shadow_color = Color("05040e", 0.55)
+		frame.shadow_size = 5
+		frame.shadow_offset = Vector2(0, 2)
+		var wallet := PanelContainer.new()
+		wallet.name = "HomeWallet"
+		wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		wallet.add_theme_stylebox_override("panel", frame)
+		home_header.add_child(wallet)
+		var balance := CurrencyBalance.new()
+		balance.service = game.reward_ads
+		balance.compact = true
+		wallet.add_child(balance)
+	home_header.add_spacer(false)
 	var row := HBoxContainer.new()
 	row.name = "LanguageSwitch"
-	row.anchor_left = 1.0
-	row.anchor_right = 1.0
-	row.offset_left = -182
-	row.offset_right = -16
-	row.offset_top = 12
-	row.offset_bottom = 70
+	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_theme_constant_override("separation", 6)
-	add_child(row)
+	home_header.add_child(row)
 	for code in L10n.LANGUAGES:
 		var choice := _button(row, code.to_upper(), "Language" + code.to_upper(), game._change_language.bind(code))
 		choice.custom_minimum_size = Vector2(80, 58)
@@ -738,12 +749,6 @@ func _responsive_layout() -> void:
 		margin.offset_top = safe.position.y
 		margin.offset_right = safe.end.x - size.x
 		margin.offset_bottom = safe.end.y - size.y
-	var languages := get_node_or_null("LanguageSwitch") as Control
-	if languages != null:
-		languages.offset_top = safe.position.y + 12
-		languages.offset_bottom = safe.position.y + 70
-		languages.offset_left = safe.end.x - size.x - 182
-		languages.offset_right = safe.end.x - size.x - 16
 	if mode == "race" and is_instance_valid(race_pages):
 		race_pages.vertical = not wide
 		hero_art.custom_minimum_size.y = 110 if wide else 220
@@ -753,24 +758,8 @@ func _responsive_layout() -> void:
 			var stack := card.get_child(0) as VBoxContainer
 			(stack.get_child(0) as Control).custom_minimum_size.y = 54 if wide else 89
 		_fit_race_portrait()
-	if mode == "home" and is_instance_valid(footer):
-		account_badge.anchor_left = 0.54 if wide else 0.08
-		account_badge.anchor_right = 0.97 if wide else 0.92
-		account_badge.anchor_top = 0.36 if wide else 0.615
-		account_badge.anchor_bottom = 0.51 if wide else 0.70
-		footer.anchor_left = 0.54 if wide else 0.08
-		footer.anchor_right = 0.97 if wide else 0.92
-		footer.anchor_top = 0.62 if wide else 0.77
-		footer.anchor_bottom = 0.97 if wide else 0.965
-		var logo := find_child("MainMenuLogo", true, false) as Control
-		logo.anchor_left = 0.03 if wide else 0.09
-		logo.anchor_right = 0.52 if wide else 0.91
-		logo.anchor_bottom = 0.29 if wide else 0.185
-		var tagline := find_child("HomeTagline", true, false) as Control
-		tagline.anchor_left = 0.54 if wide else 0.08
-		tagline.anchor_right = 0.97 if wide else 0.92
-		tagline.anchor_top = 0.53 if wide else 0.71
-		tagline.anchor_bottom = 0.61 if wide else 0.76
+	if mode == "home" and is_instance_valid(home_dock):
+		_layout_home(safe)
 	if mode != "codex" or not is_instance_valid(codex_pages):
 		return
 	codex_pages.vertical = not wide
@@ -781,6 +770,19 @@ func _responsive_layout() -> void:
 	entry_list.fixed_column_width = 268 if wide else int(maxf(190, (size.x - 140) / entry_list.max_columns))
 	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	entry_list.call_deferred("ensure_current_is_visible")
+
+func _layout_home(safe: Rect2) -> void:
+	var wide := safe.size.x > safe.size.y * 1.25
+	home_header.position = safe.position + Vector2(18, 12)
+	home_header.size = Vector2(safe.size.x - 36, 60)
+	var logo_top := home_header.position.y + home_header.size.y + 6
+	home_logo.position = Vector2(safe.position.x + safe.size.x * (0.035 if wide else 0.09), logo_top)
+	home_logo.size = Vector2(safe.size.x * (0.45 if wide else 0.82), safe.position.y + safe.size.y * (0.33 if wide else 0.23) - logo_top)
+	var bottom := safe.end.y - size.y - clampf(safe.size.y * 0.03, 18.0, 42.0)
+	home_dock.offset_left = safe.position.x + safe.size.x * (0.53 if wide else 0.08)
+	home_dock.offset_right = safe.end.x - size.x - safe.size.x * (0.035 if wide else 0.08)
+	home_dock.offset_top = bottom
+	home_dock.offset_bottom = bottom
 
 func _build_tutorial() -> void:
 	_heading(TutorialLessons.text(["SAMOUCZEK KROK PO KROKU", "GUIDED TUTORIAL"]), TutorialLessons.text(["Bez timera. Klikaj wskazane przyciski i oglądaj prawdziwe przykłady.", "No countdown. Tap highlighted controls and watch real examples."]))

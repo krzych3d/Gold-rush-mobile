@@ -195,6 +195,7 @@ static func speed_factor(mission_index: int, wave: int, lane: int) -> float:
 
 const SceneArt = preload("res://scripts/story_scene.gd")
 var body: BoxContainer
+var chronicle_hint: Label
 var portrait_scene: Control
 var text_label: Label
 var page_label: Label
@@ -226,7 +227,10 @@ func _ready() -> void:
 	stack.add_theme_constant_override("separation", 10)
 	margin.add_child(stack)
 	_label(stack, copy("TESTAMENT UMARŁYCH BOGÓW", "TESTAMENT OF THE DEAD GODS"), 23, true)
-	_label(stack, copy("KRONIKI RAS • WYBIERZ OPOWIEŚĆ", "RACIAL CHRONICLES • CHOOSE A STORY") if mode == "menu" else campaign_name(int(MISSIONS[index]["race"])), 17, true)
+	if mode == "menu":
+		chronicle_hint = _label(stack, copy("KRONIKI RAS • WYBIERZ OPOWIEŚĆ", "RACIAL CHRONICLES • CHOOSE A STORY"), 17, true)
+	else:
+		_label(stack, campaign_name(int(MISSIONS[index]["race"])), 17, true)
 	body = BoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
@@ -240,10 +244,14 @@ func _ready() -> void:
 
 func _layout(margin: MarginContainer) -> void:
 	var safe := MobileLayout.safe_rect(self)
+	var compact_chronicle := mode == "menu" and safe.size.x < 880 and safe.size.y < 780
+	var vertical_margin := 12 if compact_chronicle else 18
 	margin.offset_left = safe.position.x + 20
-	margin.offset_top = safe.position.y + 18
+	margin.offset_top = safe.position.y + vertical_margin
 	margin.offset_right = safe.end.x - size.x - 20
-	margin.offset_bottom = safe.end.y - size.y - 18
+	margin.offset_bottom = safe.end.y - size.y - vertical_margin
+	if is_instance_valid(chronicle_hint):
+		chronicle_hint.visible = not compact_chronicle
 	body.vertical = size.x < 950 or size.x < size.y * 1.3
 	if is_instance_valid(portrait_scene):
 		portrait_scene.custom_minimum_size = Vector2(0, minf(300, size.y * 0.25)) if body.vertical else Vector2(size.x * 0.34, 0)
@@ -462,7 +470,7 @@ func _recap_text(data: Dictionary) -> String:
 			recap += "\n\n" + copy("Ukryłeś rodziny: Borin przeprowadził je bez ostrzegania twierdzy. Król ma mniej sił, ale brak dodatkowych obrońców.", "You hid the families: Borin moved them without warning the fortress. The king is weaker, but you have no extra defenders.")
 	return recap
 
-func _label(parent: Node, value: String, font_size: int, heading: bool = false) -> void:
+func _label(parent: Node, value: String, font_size: int, heading: bool = false) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -474,6 +482,7 @@ func _label(parent: Node, value: String, font_size: int, heading: bool = false) 
 		Epic.heading(label, font_size)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(label)
+	return label
 
 func _button(parent: Node, value: String, handler: Callable, primary: bool = false) -> Button:
 	var button := Button.new()

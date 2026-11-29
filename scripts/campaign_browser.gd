@@ -3,6 +3,7 @@ extends VBoxContainer
 const Epic = preload("res://scripts/epic_theme.gd")
 const Scroll = preload("res://scripts/touch_scroll.gd")
 const Maps = preload("res://scripts/campaign_maps.gd")
+const Catalog = preload("res://scripts/game_catalog.gd")
 var game
 var story
 var race := -1
@@ -46,10 +47,13 @@ func _button(parent: Node, title: String, id: String, callback: Callable, primar
 func _panel(parent: Node) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", Epic.panel(12))
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var frame := Epic.panel()
+	frame.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", frame)
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 	return column
 
@@ -80,37 +84,53 @@ func _stories() -> void:
 	var next: int = story.continue_index(game.account)
 	if next >= 0:
 		_button(self, story.copy("KONTYNUUJ: ", "CONTINUE: ") + story.localized(story.MISSIONS[next]["title"]), "ContinueStory", game._start_campaign.bind(next), true)
-	var scroll := Scroll.new()
-	scroll.name = "CampaignStoriesScroll"
-	add_child(scroll)
 	grid = GridContainer.new()
-	grid.columns = 2
+	grid.name = "CampaignStoryGrid"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
-	scroll.add_child(grid)
+	add_child(grid)
 	var titles := [story.copy("DZIEDZICTWO KRWI", "LEGACY OF BLOOD"), story.copy("ZŁODZIEJE PRZEZNACZENIA", "THIEVES OF FATE"), story.copy("NOC BEZ ŚWITU", "NIGHT WITHOUT DAWN"), story.copy("SIEDEM BRAM ZAPOMNIENIA", "SEVEN GATES OF OBLIVION")]
-	var portraits := ["dwarves", "goblins", "elves", "voidborn"]
 	for value in 4:
 		var indices: Array = story.indices_for_race(value)
 		var column := _panel(grid)
+		var portrait := AtlasTexture.new()
+		portrait.atlas = load(Catalog.portrait(value)) as Texture2D
+		portrait.filter_clip = true
 		var art := TextureRect.new()
 		art.name = "CampaignCover%d" % value
-		art.texture = load("res://assets/ui/lobby/hero_%s.jpg" % portraits[value])
+		art.texture = portrait
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.stretch_mode = TextureRect.STRETCH_SCALE
+		art.custom_minimum_size.y = 64
+		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.clip_contents = true
+		art.resized.connect(_frame_cover.bind(art, portrait))
 		column.add_child(art)
-		_label(column, titles[value], 19)
+		var title := _label(column, titles[value], 18)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		Epic.heading(title, 18)
 		var completed := 0
 		for i in indices:
 			if str(story.MISSIONS[i]["id"]) in game.account.campaign_completed: completed += 1
-		_label(column, story.copy("Rozdziały: %d/%d", "Chapters: %d/%d") % [completed, indices.size()] if not indices.is_empty() else story.copy("Opowieść w przygotowaniu", "Story in preparation"), 16)
+		var unlocked: bool = game.account.race_unlocked(value)
+		var status: String = story.copy("Rozdziały: %d/%d", "Chapters: %d/%d") % [completed, indices.size()] if not indices.is_empty() else story.copy("W przygotowaniu", "In development")
+		if not unlocked:
+			status += story.copy(" • poz. %d", " • lvl. %d") % game.account.UNLOCK_LEVELS[value]
+		_label(column, status, 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var button := _button(column, game.L10n.t(game.RACE_NAMES[value]), "ChooseCampaign%d" % value, select_campaign.bind(value))
-		button.disabled = indices.is_empty() or not game.account.race_unlocked(value)
-		if not game.account.race_unlocked(value):
-			_label(column, story.copy("Poziom konta %d", "Account level %d") % game.account.UNLOCK_LEVELS[value], 16)
+		button.disabled = indices.is_empty() or not unlocked
+
+func _frame_cover(art: TextureRect, portrait: AtlasTexture) -> void:
+	if art.size.x <= 0 or art.size.y <= 0:
+		return
+	var source: Vector2 = portrait.atlas.get_size()
+	var scale_to_cover := maxf(art.size.x / source.x, art.size.y / source.y)
+	var crop := art.size / scale_to_cover
+	# Keep faces near the top of every portrait visible when the card changes shape.
+	portrait.region = Rect2(Vector2((source.x - crop.x) * 0.5, 0), crop)
 
 func _chapters() -> void:
 	var indices: Array = story.indices_for_race(race)
@@ -175,10 +195,8 @@ func _chapters() -> void:
 
 func _layout() -> void:
 	if grid != null:
-		grid.columns = 4 if size.x > size.y * 1.3 else 2
-		for art in find_children("CampaignCover*", "TextureRect", true, false):
-			art.custom_minimum_size.y = 96 if size.y >= 480 else 0
-			art.visible = size.y >= 480
+		var screen := get_viewport_rect().size
+		grid.columns = 4 if size.x >= 840 and screen.x > screen.y else 2
 	if artwork != null: artwork.custom_minimum_size.y = minf(240, maxf(90, size.y * 0.34))
 	var numbers := get_node_or_null("ChapterNumbers") as GridContainer
 	if numbers != null: numbers.columns = mini(7, maxi(3, int(size.x / 66)))
