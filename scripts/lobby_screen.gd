@@ -847,6 +847,9 @@ func _build_settings() -> void:
 	_check(comfort, L10n.t("Muzyka"), "MusicEnabled", game.presentation.music_enabled, func(value: bool) -> void:
 		game.presentation.music_enabled = value
 		game._apply_presentation(true))
+	_check(comfort, TutorialLessons.text(["Głosy w kampanii", "Campaign voices"]), "CampaignVoices", game.presentation.campaign_voices, func(value: bool) -> void:
+		game.presentation.campaign_voices = value
+		game.presentation.save())
 	_check(comfort, L10n.t("Licznik płynności w bitwie"), "ShowFPS", game.presentation.show_fps, func(value: bool) -> void:
 		game.presentation.show_fps = value
 		game._apply_presentation(true))
@@ -861,6 +864,7 @@ func _build_settings() -> void:
 	var creator := _label(brand.credit(game.presentation.language), 20)
 	creator.name = "PermanentCreatorCredit"
 	credits.add_child(creator)
+	credits.add_child(_label(TutorialLessons.text(["Głosy syntetyczne: Piper, OHF Voice, Hi-Fi TTS i LibriTTS.", "Synthetic voices: Piper, OHF Voice, Hi-Fi TTS and LibriTTS."]), 17))
 	var artwork := _image(MENU_ART, 190)
 	artwork.name = "SettingsIllustration"
 	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

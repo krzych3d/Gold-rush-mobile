@@ -3,6 +3,7 @@ const Game = preload("res://scripts/game.gd")
 const Story = preload("res://scripts/story_campaign.gd")
 const Runtime = preload("res://scripts/campaign_runtime.gd")
 const Profile = preload("res://scripts/account_progress.gd")
+const Preferences = preload("res://scripts/mobile_settings.gd")
 var failures: Array[String] = []
 var save_path := "user://qa-story-" + Crypto.new().generate_random_bytes(6).hex_encode() + ".cfg"
 
@@ -32,12 +33,13 @@ func run() -> void:
 	_test_goblin_rules()
 	_test_choices()
 	await _test_ui()
+	await _test_dialogue_controls()
 	await _test_reading_flow()
 	await _test_goblin_entry()
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute(save_path + suffix)
 	if failures.is_empty():
-		print("Story campaign PASSED: ten chapters, two faction starts, save migration/rollback, immutable decisions, best stars, actual artifact pickup/loss/return, bounded symmetric rebirth, phased bosses, escort, all PL/EN pages, narrator/context, navigation, pause and rotation")
+		print("Story campaign PASSED: ten chapters, PL/EN voice playback, safe dialogue skip, save migration/rollback, immutable decisions, artifact pickup/loss/return, rebirth, bosses, escort, context, pause and rotation")
 	quit(0 if failures.is_empty() else 1)
 
 func _test_persistence() -> void:
@@ -201,6 +203,60 @@ func _test_ui() -> void:
 		game.queue_free()
 		await process_frame
 
+func _test_dialogue_controls() -> void:
+	var account_path := save_path + "-voices"
+	var preferences_path := save_path + "-voice-settings"
+	var game = load("res://main.tscn").instantiate()
+	game.account = Profile.new(account_path)
+	game.presentation = Preferences.new(preferences_path)
+	game.presentation.language = "pl"
+	root.add_child(game)
+	for child in game.get_children():
+		if child is Timer:
+			child.stop()
+	game._start_campaign(0)
+	var panel = game.campaign_overlay
+	await process_frame
+	require(panel.skip_dialogue.is_visible_in_tree() and panel.dialogue_voice.stream is AudioStreamMP3, "First viewing lacks Skip or a bundled voice")
+	panel.voice_button.pressed.emit()
+	require(panel.dialogue_voice.stream == null and not Preferences.new(preferences_path).campaign_voices, "Muting voices does not stop audio or persist")
+	panel.voice_button.pressed.emit()
+	require(panel.dialogue_voice.stream is AudioStreamMP3, "Restoring voices does not speak the current page")
+	panel.skip_dialogue.pressed.emit()
+	require(panel.page == panel.pages_text.size() - 1 and panel.text_label.text.contains(Story.localized(Story.MISSIONS[0]["objective"])) and panel.dialogue_voice.stream == null, "Intro skip does not stop at the mission objective")
+	panel.advance.pressed.emit()
+	require(game.campaign_overlay == null and game.phase == "PREP", "Skipping the intro prevents entry to battle")
+	game._present_campaign("mid")
+	panel = game.campaign_overlay
+	var time_before: float = game.remaining
+	panel.skip_dialogue.pressed.emit()
+	require(game.campaign_overlay == null and game.remaining == time_before and panel.dialogue_voice.stream == null, "Mid-battle skip does not stop playback and resume at the same time")
+	game._finish_campaign(true)
+	panel = game.campaign_overlay
+	panel.skip_dialogue.pressed.emit()
+	require(panel.page == panel.summary_page and panel.text_label.text.contains("Zdobyte EXP") and panel.dialogue_voice.stream == null, "Victory skip bypasses the reward summary")
+	game._close_campaign_overlay()
+	game.campaign_index = Story.index_for_id("dwarf_sons")
+	game.campaign_state = Runtime.new(game.campaign_index, Story.MISSIONS[game.campaign_index])
+	game.phase = "PREP"
+	game.account_finished_waves = 3
+	game.account_battle_seconds = 45.0
+	game._finish_campaign(true)
+	panel = game.campaign_overlay
+	var xp_before: int = game.account.total_xp
+	panel.skip_dialogue.pressed.emit()
+	panel.advance.pressed.emit()
+	require(panel.choices_box.is_visible_in_tree() and game.campaign_choice_pending and game.account.total_xp == xp_before and not game.account.campaign_completed.has("dwarf_sons"), "Dialogue skip bypasses a required decision or awards unearned XP")
+	panel.find_child("StoryChoice_hidden", true, false).pressed.emit()
+	panel = game.campaign_overlay
+	require(game.account.campaign_choices.get("dwarf_refugees") == "hidden" and panel.dialogue_voice.stream is AudioStreamMP3, "Selecting an ending after skip does not play the saved choice's scene")
+	game._close_campaign_overlay()
+	game.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(preferences_path)
+	for suffix in ["", ".bak", ".pending"]:
+		DirAccess.remove_absolute(account_path + suffix)
+
 func _test_reading_flow() -> void:
 	# Read every actual chapter in both languages. Choices must wait for their
 	# context, and paging/rotation may never advance time or alter battle state.
@@ -210,6 +266,7 @@ func _test_reading_flow() -> void:
 		game.account = Profile.new(save_path)
 		game.presentation.language = language
 		game.presentation.reduced_motion = true
+		game.presentation.campaign_voices = true
 		root.add_child(game)
 		for child in game.get_children():
 			if child is Timer: child.stop()
@@ -238,6 +295,8 @@ func _test_reading_flow() -> void:
 					require(panel.pages_text[-1].contains(Story.localized(mission["briefing"])) and panel.pages_text[-1].contains(Story.localized(mission["objective"])), "Final briefing omits the real objective or rule explanation")
 				for page in panel.pages_text.size():
 					require(panel.text_label.text == panel.pages_text[page] and not panel.speaker_label.text.is_empty(), "Story pages are lost, merged or lack speaker context")
+					if panel.summary_page < 0 or page < panel.summary_page:
+						require(panel.dialogue_voice.stream is AudioStreamMP3 and panel.dialogue_voice.stream.get_length() > 0.0, "Missing recorded audio for chapter %d %s page %d (%s)" % [chapter, stage, page, language])
 					if game.campaign_choice_pending:
 						for choice in mission["choices"]:
 							var button: Button = panel.find_child("StoryChoice_" + str(choice["id"]), true, false)
