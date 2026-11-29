@@ -1,0 +1,26 @@
+Vault Wars: synthetic campaign dialogue
+
+Campaign text: krzych3d / Dragonforge Studio.
+Rendered offline with Piper 1.8.0 by OHF Voice and contributors:
+https://github.com/OHF-Voice/piper1-gpl
+
+Models from the Piper voices collection, revision 7d1912925c997866f80a3948d2122926c87a6058:
+https://huggingface.co/rhasspy/piper-voices/tree/7d1912925c997866f80a3948d2122926c87a6058
+
+Polish: darkman and gosia. Polish recordings by contributors to the OHF Voice
+voice-datasets project (CC0 1.0). Darkman's Dutch/Flemish base rdh was trained
+on r-dh/dutch-vl-tts (CC0 1.0). Gosia's base uses Cori Samuel's voice from
+Hi-Fi TTS by Evelina Bakhturina, Vitaly Lavrukhin, Boris Ginsburg, and Yang
+Zhang (CC BY 4.0). https://github.com/OHF-Voice/voice-datasets
+https://github.com/r-dh/dutch-vl-tts
+https://www.openslr.org/109/
+
+English: libritts (high). LibriTTS, by Heiga Zen, Viet Dang, Rob Clark, Yu Zhang,
+Ron J. Weiss, Ye Jia, Zhifeng Chen and Yonghui Wu, with LibriVox readers
+Steven H. Wilson, Brett W. Downey, Kyle M., Ashley Candland, Dayle, Lucy Perry,
+Craig Kenneth Bryant, Greg Weeks and Amanda Friday. Corpus CC BY 4.0:
+https://www.openslr.org/60/ and https://creativecommons.org/licenses/by/4.0/
+
+The clips are generated readings of the game's original text. Pitch, pace,
+pauses and level were tailored to the fictional characters. The APK includes
+only the compressed recordings, without the synthesizer or model weights.

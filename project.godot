@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Gold Rush: Vault Wars"
-config/version="0.4.7"
+config/version="0.4.8"
 config/description="Vault Wars — Dragonforge Studio. Created by krzych3d."
 config/icon="res://assets/branding/vault_wars_icon.png"
 boot_splash/image="res://assets/branding/dragonforge_boot.png"

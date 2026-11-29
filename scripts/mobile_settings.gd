@@ -6,6 +6,7 @@ var quality := "auto"
 var effective_quality := "balanced"
 var reduced_motion := false
 var music_enabled := true
+var campaign_voices := true
 var show_fps := false
 var wave_summary_auto := false
 var language := "pl" if OS.get_locale_language() == "pl" else "en"
@@ -21,6 +22,7 @@ func _init(path: String = CONFIG_PATH) -> void:
 		quality = str(config.get_value("display", "quality", "auto"))
 		reduced_motion = bool(config.get_value("display", "reduced_motion", false))
 		music_enabled = bool(config.get_value("audio", "music", true))
+		campaign_voices = bool(config.get_value("audio", "campaign_voices", true))
 		show_fps = bool(config.get_value("display", "show_fps", false))
 		wave_summary_auto = bool(config.get_value("display", "wave_summary_auto", false))
 		language = str(config.get_value("interface", "language", language))
@@ -53,6 +55,7 @@ func save() -> void:
 	config.set_value("display", "show_fps", show_fps)
 	config.set_value("display", "wave_summary_auto", wave_summary_auto)
 	config.set_value("audio", "music", music_enabled)
+	config.set_value("audio", "campaign_voices", campaign_voices)
 	config.set_value("interface", "language", language)
 	config.set_value("display", "battlefield", battlefield)
 	config.save(config_path)

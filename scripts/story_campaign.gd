@@ -6,6 +6,7 @@ const CampaignMaps = preload("res://scripts/campaign_maps.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
 const L10n = preload("res://scripts/localization.gd")
 const Narration = preload("res://scripts/story_narration.gd")
+const Voice = preload("res://scripts/story_voice.gd")
 const FIRST_CHAPTERS = [
 	{"id": "dwarf_bells", "race": 0, "level": 1, "requires": "", "map": "dwarves", "enemy": 0, "waves": 3, "target": 0, "gold": 1250,
 	"title": ["Dzwony dla umarłych", "Bells for the Dead"],
@@ -202,11 +203,15 @@ var page_label: Label
 var speaker_label: Label
 var advance: Button
 var previous: Button
+var skip_dialogue: Button
+var voice_button: Button
+var dialogue_voice: AudioStreamPlayer
 var choices_box: VBoxContainer
 var context_button: Button
 var context_open := false
 var pages_text := PackedStringArray()
 var page := 0
+var summary_page := -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -276,6 +281,10 @@ func _build_chronicle(stack: VBoxContainer) -> void:
 
 func _build_dialogue(stack: VBoxContainer) -> void:
 	var data: Dictionary = MISSIONS[index]
+	dialogue_voice = Voice.new()
+	dialogue_voice.name = "StoryVoice"
+	dialogue_voice.soundtrack = game.menu_music
+	add_child(dialogue_voice)
 	portrait_scene = _scene(body, index)
 	var panel := PanelContainer.new()
 	panel.name = "StoryReadingPanel"
@@ -324,6 +333,7 @@ func _build_dialogue(stack: VBoxContainer) -> void:
 		for choice in data.get("choices", []):
 			if game.account.campaign_choices.get(str(data.get("decision", "")), "") == choice["id"]:
 				text = localized(choice["ending"])
+		summary_page = text.split("\n\n", false).size()
 		text += "\n\n" + copy("Zdobyte EXP: %d", "XP earned: %d") % int(reward.get("gained", 0))
 		var rating: int = int(game.account.campaign_stars.get(str(data["id"]), 0))
 		text += " • " + "★".repeat(rating) + "☆".repeat(3 - rating)
@@ -344,6 +354,9 @@ func _build_dialogue(stack: VBoxContainer) -> void:
 	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reading_tools.add_child(page_label)
+	voice_button = _button(reading_tools, "", _toggle_voice)
+	voice_button.name = "StoryVoiceToggle"
+	voice_button.custom_minimum_size = Vector2(130, 44)
 	context_button = _button(reading_tools, copy("KONTEKST", "CONTEXT"), _toggle_context)
 	context_button.name = "StoryContext"
 	context_button.custom_minimum_size = Vector2(148, 44)
@@ -354,16 +367,15 @@ func _build_dialogue(stack: VBoxContainer) -> void:
 	previous = _button(navigation, copy("WCZEŚNIEJ", "PREVIOUS"), _previous)
 	previous.name = "StoryPrevious"
 	previous.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skip_dialogue = _button(navigation, copy("POMIŃ DIALOG", "SKIP DIALOGUE"), _skip_dialogue)
+	skip_dialogue.name = "SkipStoryDialogue"
+	skip_dialogue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advance = _button(navigation, "", _advance, true)
 	advance.name = "StoryAdvance"
 	advance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if mode == "result" and won and reward.get("status") == "save_failed" and not game.campaign_choice_pending:
 		var retry := _button(stack, copy("PONÓW ZAPIS", "RETRY SAVE"), game._retry_campaign_save)
 		retry.name = "RetryCampaignSave"
-	if mode in ["intro", "mid"] and game.account.campaign_completed.has(str(data["id"])):
-		var skip := _button(stack, copy("POMIŃ OBEJRZANY DIALOG", "SKIP SEEN DIALOGUE"), game._close_campaign_overlay)
-		skip.name = "SkipSeenStory"
-		skip.custom_minimum_size.y = 48
 	if mode == "result" and won and game.campaign_choice_pending:
 		choices_box = VBoxContainer.new()
 		choices_box.name = "StoryDecisions"
@@ -389,9 +401,12 @@ func _star_goals(data: Dictionary) -> String:
 		third = copy("Zachowaj co najmniej 1000 złota.", "Keep at least 1000 gold.")
 	return copy("★ Wykonaj cel.\n★★ Zachowaj połowę początkowego złota.\n★★★ ", "★ Complete the objective.\n★★ Keep half your starting gold.\n★★★ ") + third
 
-func _update_page() -> void:
+func _update_page(read_aloud: bool = true) -> void:
 	var data: Dictionary = MISSIONS[index]
 	if context_open:
+		dialogue_voice.silence()
+		voice_button.hide()
+		skip_dialogue.hide()
 		text_label.text = copy("PUNKT WYJŚCIA\n", "THE STORY SO FAR\n") + _recap_text(data) + copy("\n\nPOSTACIE\n", "\n\nCHARACTERS\n") + Narration.cast_notes(int(data["race"]))
 		speaker_label.text = copy("NARRATOR • PRZYPOMNIENIE HISTORII", "NARRATOR • STORY CONTEXT")
 		portrait_scene.show_speaker("")
@@ -421,9 +436,53 @@ func _update_page() -> void:
 	advance.visible = not decision_page
 	advance.text = copy("DALEJ", "NEXT") if page < pages_text.size() - 1 else copy("DO WALKI", "TO BATTLE") if mode == "intro" else copy("KONTYNUUJ", "CONTINUE") if mode == "mid" else _result_caption()
 	Epic._fit_button(advance)
+	var final_dialogue_page := summary_page if summary_page >= 0 else pages_text.size() - 1
+	skip_dialogue.visible = mode == "mid" or ((mode == "intro" or won) and page < final_dialogue_page)
+	_update_voice(data, read_aloud)
 	var scroll := text_label.get_parent().get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 	call_deferred("_reset_dialogue_scroll")
+
+func _update_voice(data: Dictionary, read_aloud: bool) -> void:
+	var text := pages_text[page]
+	if mode == "intro":
+		if page == 0:
+			text = localized(data["recap"])
+		elif page == pages_text.size() - 1:
+			text = localized(data["briefing"])
+	if mode == "result" and (not won or (summary_page >= 0 and page >= summary_page)):
+		text = ""
+	voice_button.visible = not text.is_empty()
+	voice_button.text = copy("GŁOS • WŁ.", "VOICE • ON") if game.presentation.campaign_voices else copy("GŁOS • WYŁ.", "VOICE • OFF")
+	Epic._fit_button(voice_button)
+	if read_aloud and game.presentation.campaign_voices and not text.is_empty():
+		dialogue_voice.speak(str(data["id"]), L10n.language, text)
+	else:
+		dialogue_voice.silence()
+
+func _toggle_voice() -> void:
+	game.presentation.campaign_voices = not game.presentation.campaign_voices
+	game.presentation.save()
+	_update_voice(MISSIONS[index], true)
+
+func _skip_dialogue() -> void:
+	if not is_inside_tree() or context_open or not skip_dialogue.visible:
+		return
+	var seen_intro: bool = mode == "intro" and game.account.campaign_completed.has(str(MISSIONS[index]["id"]))
+	if mode == "mid" or seen_intro:
+		dialogue_voice.silence()
+		game._close_campaign_overlay()
+		return
+	page = summary_page if summary_page >= 0 else pages_text.size() - 1
+	_update_page(false)
+	if choices_box != null:
+		call_deferred("_focus_decisions")
+
+func _focus_decisions() -> void:
+	if not is_inside_tree() or not is_instance_valid(choices_box):
+		return
+	var scroll := choices_box.get_parent().get_parent() as ScrollContainer
+	scroll.ensure_control_visible(choices_box.get_child(0))
 
 func _result_caption() -> String:
 	if not won: return copy("SPRÓBUJ PONOWNIE", "TRY AGAIN")
