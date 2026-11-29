@@ -20,7 +20,7 @@ func run() -> void:
 	_test_combat_event()
 	await _test_actual_ui()
 	if failures.is_empty():
-		print("Visual consistency PASSED: 864 nonempty frames, eight distinct cells per clip, full event playback at 30/60 FPS, actual faction art across battle/cards/codex, five painted vault tiers, shared panels and bounded images")
+		print("Visual consistency PASSED: 1008 nonempty frames, eight distinct cells per clip, full event playback at 30/60 FPS, actual faction art across battle/cards/codex, five painted vault tiers, shared panels and bounded images")
 	quit(0 if failures.is_empty() else 1)
 
 func _audit_frames() -> void:
@@ -42,7 +42,7 @@ func _audit_frames() -> void:
 				signatures[hash(tile.get_data())] = true
 				total += 1
 			require(signatures.size() == 8, "Duplicated animation cells: %s row %d" % [path, row])
-	require(total == 864, "Incomplete base/special animation inventory")
+	require(total == 1008, "Incomplete base/special animation inventory")
 
 func _test_clocks() -> void:
 	# A real strike must produce a complete, un-offset visual reaction even when

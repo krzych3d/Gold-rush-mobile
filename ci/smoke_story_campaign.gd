@@ -37,7 +37,7 @@ func run() -> void:
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute(save_path + suffix)
 	if failures.is_empty():
-		print("Story campaign PASSED: nine chapters, two faction starts, save migration/rollback, immutable decisions, best stars, actual artifact pickup/loss/return, bounded symmetric rebirth, phased bosses, escort, all PL/EN pages, narrator/context, navigation, pause and rotation")
+		print("Story campaign PASSED: ten chapters, two faction starts, save migration/rollback, immutable decisions, best stars, actual artifact pickup/loss/return, bounded symmetric rebirth, phased bosses, escort, all PL/EN pages, narrator/context, navigation, pause and rotation")
 	quit(0 if failures.is_empty() else 1)
 
 func _test_persistence() -> void:
@@ -164,7 +164,10 @@ func _test_ui() -> void:
 		await process_frame
 		game._open_campaign()
 		await process_frame
-		require(game.campaign_overlay.find_children("CampaignMission*", "Button", true, false).size() == Story.MISSIONS.size(), "Chronicle lacks real chapter actions")
+		var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
+		for race in [0, 1]:
+			browser.select_campaign(race)
+			require(browser.find_children("SelectChapter*", "Button", true, false).size() == Story.indices_for_race(race).size(), "Chronicle lacks real chapter selection actions")
 		game._start_campaign(0)
 		await process_frame
 		var panel = game.campaign_overlay
@@ -375,9 +378,14 @@ func _test_goblin_entry() -> void:
 	for _frame in 3: await process_frame
 	var saved_map: String = game.presentation.battlefield
 	game._open_campaign()
-	var start: Button = game.campaign_overlay.find_child("CampaignMission%d" % heist, true, false)
-	var locked: Button = game.campaign_overlay.find_child("CampaignMission%d" % next, true, false)
-	require(not start.disabled and locked.disabled and game.account.level() == 1, "Goblin story cannot begin on a fresh account or skips its prerequisite")
+	var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
+	browser.select_campaign(1)
+	browser.select_chapter(next)
+	var locked: Button = browser.find_child("CampaignMission%d" % next, true, false)
+	require(locked.disabled, "Goblin story skips its prerequisite")
+	browser.select_chapter(heist)
+	var start: Button = browser.find_child("CampaignMission%d" % heist, true, false)
+	require(not start.disabled and game.account.level() == 1, "Goblin story cannot begin on a fresh account")
 	start.pressed.emit()
 	require(game.campaign_index == heist and game.selected_race == 1 and game.bot_race == 0 and game.gold[0] == 1400 and game.presentation.battlefield == saved_map, "Real goblin menu action uses the wrong army, resources or saved duel map")
 	var panel = game.campaign_overlay

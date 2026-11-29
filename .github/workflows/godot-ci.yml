@@ -160,6 +160,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ./godot --headless --path . --script res://ci/smoke_campaign_flow.gd 2>&1 | tee campaign-flow.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" campaign-flow.log; then exit 1; fi
+          grep -q "Campaign flow PASSED" campaign-flow.log
           ./godot --headless --path . --script res://ci/smoke_story_campaign.gd 2>&1 | tee story.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" story.log; then exit 1; fi
           grep -q "Story campaign PASSED" story.log

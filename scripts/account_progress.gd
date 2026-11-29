@@ -14,6 +14,7 @@ var claimed_matches := PackedStringArray()
 var campaign_completed := PackedStringArray()
 var campaign_stars: Dictionary = {}
 var campaign_choices: Dictionary = {}
+var campaign_last_mission := ""
 var primary_valid := false
 var load_failed := false
 
@@ -76,6 +77,9 @@ func _load_file(path: String) -> bool:
 	for key in decisions:
 		if not key is String or key.length() > 100 or not decisions[key] is String or decisions[key].length() > 100:
 			return false
+	var last = config.get_value("account", "campaign_last_mission", "")
+	if not last is String or last.length() > 100: return false
+	campaign_last_mission = last
 	total_xp = value
 	claimed_matches = history
 	campaign_completed = completed
@@ -93,6 +97,7 @@ func _save() -> bool:
 	config.set_value("account", "campaign_completed", campaign_completed)
 	config.set_value("account", "campaign_stars", campaign_stars)
 	config.set_value("account", "campaign_choices", campaign_choices)
+	config.set_value("account", "campaign_last_mission", campaign_last_mission)
 	var temporary: String = config_path + ".pending"
 	if config.save(temporary) != OK:
 		return false
@@ -105,6 +110,15 @@ func _save() -> bool:
 		DirAccess.remove_absolute(temporary)
 		return false
 	primary_valid = true
+	return true
+
+func remember_campaign(mission_id: String) -> bool:
+	if mission_id.is_empty() or mission_id.length() > 100: return false
+	var previous: String = campaign_last_mission
+	campaign_last_mission = mission_id
+	if not _save():
+		campaign_last_mission = previous
+		return false
 	return true
 
 func claim_match(match_id: String, victory: bool, finished_waves: int, battle_seconds: float) -> Dictionary:

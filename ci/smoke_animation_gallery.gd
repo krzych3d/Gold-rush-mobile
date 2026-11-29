@@ -14,8 +14,8 @@ func _run_smoke() -> void:
 	root.add_child(viewer)
 	viewer.size = Vector2(720, 1280)
 	await process_frame
-	if viewer.atlases.size() != 11:
-		push_error("Expected 11 animated characters, including all 4 Voidborn roles")
+	if viewer.atlases.size() != 14:
+		push_error("Expected 14 animated characters, including all 4 Voidborn roles")
 		quit(1)
 		return
 	for atlas in viewer.atlases:
@@ -59,7 +59,7 @@ func _run_smoke() -> void:
 			push_error("Imported Voidborn atlas failed to load: " + viewer.SHEET_PATHS[i])
 			quit(1)
 			return
-	print("Animation studio smoke test: 11 characters, Voidborn entry, specials and facing flip OK")
+	print("Animation studio smoke test: 14 characters, Voidborn entry, specials and facing flip OK")
 	viewer.queue_free()
 	# Regression: a real melee hit must trigger the attacking unit's animation.
 	var main_scene := load("res://main.tscn") as PackedScene

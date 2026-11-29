@@ -11,7 +11,7 @@ const Battlefields = preload("res://scripts/battlefields.gd")
 const UNIT_NAMES := [
 	"DWARF DEFENDER", "DWARF CARRIER", "ELF RANGER", "ARCANE MAGE",
 	"GOBLIN RAIDER", "GOBLIN SABOTEUR", "SHADOW WOLF",
-	"VOID SENTINEL", "VOID STALKER", "VOID COLLECTOR", "VOID WEAVER"
+	"VOID SENTINEL", "VOID STALKER", "VOID COLLECTOR", "VOID WEAVER", "ELF CARRIER", "ELF SABOTEUR", "ELF DEFENDER"
 ]
 const SHEET_PATHS := [
 	"res://assets/epic/animations/dwarf_defender_sheet.png",
@@ -21,10 +21,13 @@ const SHEET_PATHS := [
 	"res://assets/epic/animations/goblin_raider_sheet.png",
 	"res://assets/epic/animations/goblin_saboteur_sheet.png",
 	"res://assets/epic/animations/shadow_wolf_sheet.png",
-	"res://assets/epic/animations/void_sentinel_sheet.png",
-	"res://assets/epic/animations/void_stalker_sheet.png",
-	"res://assets/epic/animations/void_collector_sheet.png",
-	"res://assets/epic/animations/void_weaver_sheet.png"
+	"res://assets/epic/skins/sun_sentinel.png",
+	"res://assets/epic/skins/sun_stalker.png",
+	"res://assets/epic/skins/sun_collector.png",
+	"res://assets/epic/skins/sun_weaver.png",
+	"res://assets/epic/animations/elf_carrier_sheet.png",
+	"res://assets/epic/animations/elf_saboteur_sheet.png",
+	"res://assets/epic/animations/elf_defender_sheet.png"
 ]
 const ACTION_NAMES := ["IDLE", "WALK", "ATTACK", "HIT", "DEATH", "DEPOSIT", "CARRY"]
 const ACTION_ROWS := [0, 1, 2, 3, 4, 5, 1]
@@ -68,7 +71,7 @@ var goblin_strips: Dictionary = {}
 var special_atlases: Dictionary = {}
 var stage: Texture2D
 var stage_style: StyleBoxTexture
-const UNIT_KEYS := ["dwarf_defender", "dwarf_carrier", "elf_ranger", "arcane_mage", "goblin_raider", "goblin_saboteur", "shadow_wolf", "void_sentinel", "void_stalker", "void_collector", "void_weaver"]
+const UNIT_KEYS := ["dwarf_defender", "dwarf_carrier", "elf_ranger", "arcane_mage", "goblin_raider", "goblin_saboteur", "shadow_wolf", "void_sentinel", "void_stalker", "void_collector", "void_weaver", "elf_carrier", "elf_saboteur", "elf_defender"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -201,7 +204,7 @@ func _action_count() -> int:
 func _skin() -> String:
 	if game == null:
 		return "classic"
-	var race: int = [0, 0, 2, 0 if selected_faction == 0 else 2, 1, 1, 1, 3, 3, 3, 3][selected_unit]
+	var race: int = [0, 0, 2, 0 if selected_faction == 0 else 2, 1, 1, 1, 3, 3, 3, 3, 2, 2, 2][selected_unit]
 	return game._card_skin(race)
 
 func _flip() -> void:
@@ -246,7 +249,7 @@ func _draw_preview() -> void:
 	var custom_sheet: bool = not Skins.path(skin, key).is_empty()
 	var strip: Texture2D = goblin_strips.get(selected_action) if selected_unit == 4 and not is_special and not custom_sheet else null
 	var source: Texture2D = special_atlases.get(selected_unit) if is_special else strip if strip != null else atlases[selected_unit]
-	if custom_sheet:
+	if custom_sheet and game != null:
 		source = game._skin_atlas(key, skin)
 	if source == null:
 		frame_label.text = L10n.t("MISSING SOURCE TEXTURE")
