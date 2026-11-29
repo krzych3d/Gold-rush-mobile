@@ -11,7 +11,8 @@ const Battlefields = preload("res://scripts/battlefields.gd")
 const UNIT_NAMES := [
 	"DWARF DEFENDER", "DWARF CARRIER", "ELF RANGER", "ARCANE MAGE",
 	"GOBLIN RAIDER", "GOBLIN SABOTEUR", "SHADOW WOLF",
-	"VOID SENTINEL", "VOID STALKER", "VOID COLLECTOR", "VOID WEAVER", "ELF CARRIER", "ELF SABOTEUR", "ELF DEFENDER"
+	"VOID SENTINEL", "VOID STALKER", "VOID COLLECTOR", "VOID WEAVER", "ELF CARRIER", "ELF SABOTEUR", "ELF DEFENDER",
+	"GOBLIN CARRIER", "GOBLIN DEFENDER",
 ]
 const SHEET_PATHS := [
 	"res://assets/epic/animations/dwarf_defender_sheet.png",
@@ -27,7 +28,9 @@ const SHEET_PATHS := [
 	"res://assets/epic/skins/sun_weaver.png",
 	"res://assets/epic/animations/elf_carrier_sheet.png",
 	"res://assets/epic/animations/elf_saboteur_sheet.png",
-	"res://assets/epic/animations/elf_defender_sheet.png"
+	"res://assets/epic/animations/elf_defender_sheet.png",
+	"res://assets/epic/animations/goblin_carrier_sheet.png",
+	"res://assets/epic/animations/goblin_defender_sheet.png",
 ]
 const ACTION_NAMES := ["IDLE", "WALK", "ATTACK", "HIT", "DEATH", "DEPOSIT", "CARRY"]
 const ACTION_ROWS := [0, 1, 2, 3, 4, 5, 1]
@@ -71,7 +74,7 @@ var goblin_strips: Dictionary = {}
 var special_atlases: Dictionary = {}
 var stage: Texture2D
 var stage_style: StyleBoxTexture
-const UNIT_KEYS := ["dwarf_defender", "dwarf_carrier", "elf_ranger", "arcane_mage", "goblin_raider", "goblin_saboteur", "shadow_wolf", "void_sentinel", "void_stalker", "void_collector", "void_weaver", "elf_carrier", "elf_saboteur", "elf_defender"]
+const UNIT_KEYS := ["dwarf_defender", "dwarf_carrier", "elf_ranger", "arcane_mage", "goblin_raider", "goblin_saboteur", "shadow_wolf", "void_sentinel", "void_stalker", "void_collector", "void_weaver", "elf_carrier", "elf_saboteur", "elf_defender", "goblin_carrier", "goblin_defender"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -204,8 +207,10 @@ func _action_count() -> int:
 func _skin() -> String:
 	if game == null:
 		return "classic"
-	var race: int = [0, 0, 2, 0 if selected_faction == 0 else 2, 1, 1, 1, 3, 3, 3, 3, 2, 2, 2][selected_unit]
-	return game._card_skin(race)
+	return game._card_skin(_faction())
+
+func _faction() -> int:
+	return [0, 0, 2, 0 if selected_faction == 0 else 2, 1, 1, 1, 3, 3, 3, 3, 2, 2, 2, 1, 1][selected_unit]
 
 func _flip() -> void:
 	facing_right = not facing_right
@@ -216,7 +221,7 @@ func _close() -> void:
 
 func _refresh_labels() -> void:
 	selected_action = mini(selected_action, _action_count() - 1)
-	stage = Battlefields.texture(["dwarves", "dwarves", "elves", "elves", "goblins", "goblins", "goblins", "void", "void", "void", "void"][selected_unit])
+	stage = Battlefields.texture(Battlefields.IDS[_faction() + 1])
 	unit_label.text = L10n.t(UNIT_NAMES[selected_unit])
 	if _skin() != "classic":
 		unit_label.text += " • " + Skins.text(Skins.data(_skin())["name"])

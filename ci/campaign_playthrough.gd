@@ -33,7 +33,7 @@ func play(chapter: int, policy: String, seed_value: int) -> Dictionary:
 			for _n in 2: game.purchase_guard(0, path, 300)
 			for _n in 3: game.purchase_unit(0, path, 2, 300)
 		elif policy in ["heist_convoy", "heist_rush"]:
-			var path: int = game.campaign_state.artifact_lane()
+			var path: int = game.campaign_state.artifact_lane(game.wave)
 			for _n in 2:
 				game.purchase_unit(0, path, 2 if policy == "heist_convoy" else 0, 300)
 			for _n in 2:
@@ -70,8 +70,8 @@ func run() -> void:
 		for seed_value in [13, 1701, 971]:
 			var wins := 0
 			var policies: Array = ["save", "rush", "turrets", "guards", "mixed", "adaptive"]
-			if chapter == 3: policies.append("boss_strike")
-			if chapter == 4: policies.append_array(["escort_saboteurs", "escort_convoy"])
+			if str(Story.MISSIONS[chapter].get("rule", "")) == "boss": policies.append("boss_strike")
+			if str(Story.MISSIONS[chapter].get("rule", "")) == "escort": policies.append_array(["escort_saboteurs", "escort_convoy"])
 			if str(Story.MISSIONS[chapter].get("rule", "")) == "heist": policies.append_array(["heist_convoy", "heist_rush", "wait"])
 			for policy in policies:
 				var result: Dictionary = play(chapter, policy, seed_value)
@@ -92,5 +92,5 @@ func run() -> void:
 	file.close()
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute("user://campaign-playthrough.cfg" + suffix)
-	if not failed: print("Campaign playthrough PASSED: all ten chapters, three seeds, at least two viable strategies per chapter/seed")
+	if not failed: print("Campaign playthrough PASSED: all %d chapters, three seeds, at least two viable strategies per chapter/seed" % Story.MISSIONS.size())
 	quit(1 if failed else 0)

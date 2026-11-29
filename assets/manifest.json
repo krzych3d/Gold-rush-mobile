@@ -153,6 +153,24 @@
         768
       ]
     },
+    "assets/epic/animations/goblin_carrier_sheet.png": {
+      "bytes": 880542,
+      "git_blob_sha1": "22b49b0ebf737df3a955fd29038206828913aed6",
+      "sha256": "7aefa3193a1f12a68c257e34816657340b8918a4955f41aec595ce63cbcc32b8",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/animations/goblin_defender_sheet.png": {
+      "bytes": 839444,
+      "git_blob_sha1": "f79c2513b078d605f85ee026c8a9009bbf468233",
+      "sha256": "65231090da105c5d277d13f137a5d8b891027bae1b4c9b864805055f31cce921",
+      "size": [
+        1024,
+        768
+      ]
+    },
     "assets/epic/animations/goblin_raider_sheet.png": {
       "bytes": 1112035,
       "git_blob_sha1": "3cc76412532af56c88fa3e4d8fc96aeeb3ed1026",
@@ -613,6 +631,11 @@
       "git_blob_sha1": "9825324bf85179e89391a19434ef91200dcc938f",
       "sha256": "a6f0ee104be9e5fccfb3935d071eb93fbbab9118bfbafec0524c3b721ee3e29f"
     },
+    "assets/epic/world/campaign_fate_loom.jpg": {
+      "bytes": 450404,
+      "git_blob_sha1": "f1bf270fdc7555a9a494238ba3312600a43b007a",
+      "sha256": "59ccfc802e286ceb237f1d4dc1fa9a2f74d08c3ecf6f07a87e69e7104be080ff"
+    },
     "assets/epic/world/campaign_feast.jpg": {
       "bytes": 654596,
       "git_blob_sha1": "77563f4f174203b9d8c50a11f6f40a00f3e2703c",
@@ -627,6 +650,11 @@
       "bytes": 565853,
       "git_blob_sha1": "38243238bd9d1d21104bbcc6267e9e4a438bbdc3",
       "sha256": "2b78942aaee1985c371e46f9368e8a568856573f07409f0f90075973717a806d"
+    },
+    "assets/epic/world/campaign_silk_tunnel.jpg": {
+      "bytes": 507303,
+      "git_blob_sha1": "1b2f1782e56f1c4b17b587fd881e297dc7854bce",
+      "sha256": "7dab28efc88814bdbf142e4bffb65651314af07bba222f6c3ba1654a8e968a1d"
     },
     "assets/epic/world/campaign_vargheim.jpg": {
       "bytes": 503444,

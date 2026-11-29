@@ -31,6 +31,24 @@ func _run() -> void:
 	var picker: OptionButton = screen.find_child("BattlefieldChoice", true, false)
 	if not require(picker != null and picker.item_count == 5 and picker.get_node_or_null("EpicButtonSurface") != null, "Five illustrated map choices missing from real selection screen"):
 		return
+	for dimensions in [Vector2i(540, 960), Vector2i(720, 1440), Vector2i(1280, 720), Vector2i(720, 720)]:
+		root.size = dimensions
+		game.size = Vector2(dimensions)
+		for _frame in 6:
+			await process_frame
+		var bounds := Rect2(Vector2.ZERO, Vector2(dimensions)).grow(1)
+		var art: Rect2 = screen.hero_art.get_global_rect()
+		var map: Control = screen.find_child("BattlefieldSelection", true, false)
+		var play: Control = screen.find_child("ConfirmFaction", true, false)
+		var map_bounds := map.get_global_rect()
+		var play_bounds := play.get_global_rect()
+		if not require(bounds.encloses(art) and bounds.encloses(screen.footer.get_global_rect()) and art.end.y < map_bounds.position.y and not map_bounds.intersects(play_bounds), "Race picker overlaps or moves the map away from the bottom at " + str(dimensions)):
+			return
+		if not require(dimensions.y < 960 or art.size.y > 280, "Portrait does not use the available phone height"):
+			return
+		for card in screen.race_cards:
+			if not require(bounds.encloses(card.get_global_rect()), "A faction card is hidden after device rotation"):
+				return
 	var paths: Array[String] = []
 	var saved_gold: Array = game.gold.duplicate()
 	for race in 4:

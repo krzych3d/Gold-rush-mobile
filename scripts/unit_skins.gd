@@ -16,11 +16,17 @@ const SKINS := [
 	{"id": "thread_night", "races": [1], "price": 350, "name": ["Nocna nić", "Night Thread"], "lore": ["Chłodne, ciemne barwy złodziei nici. Rikk powtarza, że najcenniejszy łup nie powinien rzucać cienia.", "The cool, dark colours of the thread thieves. Rikk says the most valuable loot should never cast a shadow."], "type": ["Stroje złodziei • wariant kolorystyczny", "Thief costumes • colour variant"]}
 ]
 const ELF_BASE := {"elf_carrier": "res://assets/epic/animations/elf_carrier_sheet.png", "elf_saboteur": "res://assets/epic/animations/elf_saboteur_sheet.png", "elf_defender": "res://assets/epic/animations/elf_defender_sheet.png"}
+const GOBLIN_BASE := {
+	"goblin_carrier": "res://assets/epic/animations/goblin_carrier_sheet.png",
+	"goblin_defender": "res://assets/epic/animations/goblin_defender_sheet.png",
+}
 const MOONWAKE := {"elf_ranger": "moonwake_ranger.png", "elf_carrier": "moonwake_carrier.png", "elf_saboteur": "moonwake_saboteur.png", "elf_defender": "moonwake_defender.png"}
 const BLACK_SUN := {"void_sentinel": "sun_sentinel.png", "void_stalker": "sun_stalker.png", "void_collector": "sun_collector.png", "void_weaver": "sun_weaver.png"}
 const FORGOTTEN := {"void_sentinel": "forgotten_sentinel.png", "void_stalker": "forgotten_stalker.png", "void_collector": "forgotten_collector.png", "void_weaver": "forgotten_weaver.png"}
 static func base_path(key: String) -> String:
-	return ROOT + str(BLACK_SUN[key]) if BLACK_SUN.has(key) else str(ELF_BASE.get(key, ""))
+	if BLACK_SUN.has(key):
+		return ROOT + str(BLACK_SUN[key])
+	return str(GOBLIN_BASE.get(key, ELF_BASE.get(key, "")))
 
 const ROYAL := {"dwarf_defender": "royal_defender.png", "dwarf_carrier": "royal_carrier.png", "arcane_mage": "royal_runekeeper.png"}
 const THREADS := {"goblin_raider": "thread_raider.png", "goblin_saboteur": "thread_saboteur.png"}
@@ -106,7 +112,9 @@ static func campaign_skin(index: int, side: int, risen: bool = false) -> String:
 		5: return "royal_oath" if side == 0 else "restless"
 		7: return "threadkeepers" if side == 0 else "royal_oath"
 		8: return "threadbare" if risen else "threadkeepers"
-		9: return "threadkeepers" if side == 0 else "moonwake"
+		9, 11: return "threadkeepers" if side == 0 else "moonwake"
+		10, 13: return "threadkeepers" if side == 0 else "forgotten"
+		12: return "threadkeepers" if side == 0 else "threadbare"
 	return "classic"
 
 static func draw_frame(canvas: CanvasItem, texture: Texture2D, destination: Rect2, region: Rect2, id: String, key: String, settings, clock: float, fade: float = 1.0) -> void:

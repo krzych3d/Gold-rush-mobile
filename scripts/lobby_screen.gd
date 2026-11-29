@@ -41,6 +41,10 @@ var codex_pages: BoxContainer
 var battlefield_choice: OptionButton
 var battlefield_preview: TextureRect
 var race_pages: BoxContainer
+var race_choices: GridContainer
+var race_start_row: BoxContainer
+var race_navigation: HBoxContainer
+var race_confirm: Button
 var account_badge: PanelContainer
 var home_header: HBoxContainer
 var home_logo: TextureRect
@@ -372,36 +376,30 @@ func _build_races() -> void:
 	margin.name = "ScreenSafeMargin"
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 30)
+		margin.add_theme_constant_override("margin_" + edge, 24 if edge in ["left", "right"] else 16)
 	add_child(margin)
 	column = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 8)
 	margin.add_child(column)
 	var title := _label(L10n.t("WYBIERZ RASĘ"), 34, GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	var hint := _label(L10n.t("Cztery style walki. Który jest twój?"), 18)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(hint)
-	var race_scroll := ScrollContainer.new()
-	race_scroll.name = "RaceSelectionScroll"
-	race_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	race_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(race_scroll)
 	race_pages = BoxContainer.new()
 	race_pages.name = "RacePages"
 	race_pages.vertical = true
 	race_pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	race_pages.add_theme_constant_override("separation", 16)
-	race_scroll.add_child(race_pages)
-	var race_content := VBoxContainer.new()
-	race_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	race_content.add_theme_constant_override("separation", 10)
-	race_pages.add_child(race_content)
+	race_pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	race_pages.add_theme_constant_override("separation", 12)
+	column.add_child(race_pages)
+	var portrait_column := VBoxContainer.new()
+	portrait_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portrait_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	portrait_column.add_theme_constant_override("separation", 8)
+	race_pages.add_child(portrait_column)
 	var nameplate := PanelContainer.new()
 	nameplate.name = "FactionNameplate"
 	nameplate.add_theme_stylebox_override("panel", Epic.panel(10))
-	race_content.add_child(nameplate)
+	portrait_column.add_child(nameplate)
 	hero_name = _label("", 30, GOLD)
 	hero_name.name = "SelectedFactionName"
 	hero_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -410,23 +408,30 @@ func _build_races() -> void:
 	artwork_frame.name = "RaceArtworkFrame"
 	artwork_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	artwork_frame.add_theme_stylebox_override("panel", Epic.panel(8))
-	race_content.add_child(artwork_frame)
-	hero_art = _image(Catalog.portrait(focus_race), 160)
+	portrait_column.add_child(artwork_frame)
+	hero_art = _image(Catalog.portrait(focus_race), 100)
 	hero_art.name = "SelectedRaceIllustration"
 	hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero_art.clip_contents = true
 	artwork_frame.add_child(hero_art)
 	hero_art.resized.connect(_fit_race_portrait)
-	var choices := HBoxContainer.new()
-	choices.name = "RacePortraitGrid"
-	choices.add_theme_constant_override("separation", 8)
-	race_content.add_child(choices)
+	var race_content := VBoxContainer.new()
+	race_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	race_content.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	race_content.add_theme_constant_override("separation", 8)
+	race_pages.add_child(race_content)
+	race_choices = GridContainer.new()
+	race_choices.name = "RacePortraitGrid"
+	race_choices.columns = 4
+	race_choices.add_theme_constant_override("h_separation", 8)
+	race_choices.add_theme_constant_override("v_separation", 8)
+	race_content.add_child(race_choices)
 	for index in 4:
 		var card := Button.new()
 		card.name = "ChooseRace%d" % index
-		card.custom_minimum_size.y = 142
+		card.custom_minimum_size.y = 128
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		choices.add_child(card)
+		race_choices.add_child(card)
 		var stack := VBoxContainer.new()
 		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -436,7 +441,7 @@ func _build_races() -> void:
 		stack.offset_bottom = -7
 		stack.add_theme_constant_override("separation", 7)
 		card.add_child(stack)
-		var art := _image(Catalog.portrait(index), 89)
+		var art := _image(Catalog.portrait(index), 76)
 		# A display region removes the old baked English nameplate, without
 		# modifying or duplicating any original faction artwork.
 		var source := art.texture
@@ -464,44 +469,62 @@ func _build_races() -> void:
 			card.tooltip_text = L10n.t("Odblokowanie na poziomie %d") % game.account.UNLOCK_LEVELS[index]
 		card.pressed.connect(select_race.bind(index))
 		race_cards.append(card)
-	race_detail = VBoxContainer.new()
+	race_detail = _panel(race_content)
 	race_detail.name = "SelectedRaceSummary"
-	race_detail.custom_minimum_size.y = 92
-	race_detail.add_theme_constant_override("separation", 6)
-	race_content.add_child(race_detail)
-	_build_battlefield_picker(race_pages)
+	race_detail.get_parent().add_theme_stylebox_override("panel", Epic.panel(16))
+	race_detail.add_theme_constant_override("separation", 2)
 	footer = VBoxContainer.new()
 	footer.name = "RaceActions"
 	footer.add_theme_constant_override("separation", 6)
 	column.add_child(footer)
-	_primary_style(_button(footer, "", "ConfirmFaction", game._confirm_faction, true))
-	var navigation := HBoxContainer.new()
-	navigation.add_theme_constant_override("separation", 16)
-	footer.add_child(navigation)
-	_quiet_style(_button(navigation, L10n.t("Poznaj tę rasę"), "InspectRace", _inspect_race), "book")
-	_quiet_style(_button(navigation, TutorialLessons.text(["Stroje", "Costumes"]), "RaceWardrobe", game._open_wardrobe), "book")
-	_quiet_style(_button(navigation, L10n.t("Wróć"), "BackFromRace", game._back_from_race_selection))
+	race_start_row = BoxContainer.new()
+	race_start_row.vertical = true
+	race_start_row.add_theme_constant_override("separation", 8)
+	footer.add_child(race_start_row)
+	_build_battlefield_picker(race_start_row)
+	race_confirm = _button(race_start_row, "", "ConfirmFaction", game._confirm_faction, true)
+	_primary_style(race_confirm)
+	race_navigation = HBoxContainer.new()
+	race_navigation.add_theme_constant_override("separation", 16)
+	footer.add_child(race_navigation)
+	_quiet_style(_button(race_navigation, L10n.t("Poznaj tę rasę"), "InspectRace", _inspect_race), "book")
+	_quiet_style(_button(race_navigation, TutorialLessons.text(["Stroje", "Costumes"]), "RaceWardrobe", game._open_wardrobe), "book")
+	_quiet_style(_button(race_navigation, L10n.t("Wróć"), "BackFromRace", game._back_from_race_selection))
 	select_race(game.selected_race)
 
 func _build_battlefield_picker(parent: Node) -> void:
-	var pane := _panel(parent)
-	pane.get_parent().name = "BattlefieldSelection"
-	pane.add_child(_label("WYBIERZ PLANSZĘ", 24, GOLD))
-	battlefield_preview = _image(Battlefields.PATHS[Battlefields.index(game.presentation.battlefield)], 140)
+	var frame := PanelContainer.new()
+	frame.name = "BattlefieldSelection"
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var trim := Epic.panel()
+	trim.set_content_margin_all(8)
+	frame.add_theme_stylebox_override("panel", trim)
+	parent.add_child(frame)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	frame.add_child(row)
+	battlefield_preview = _image(Battlefields.PATHS[Battlefields.index(game.presentation.battlefield)], 57)
 	battlefield_preview.name = "BattlefieldPreview"
-	pane.add_child(battlefield_preview)
+	battlefield_preview.custom_minimum_size.x = 112
+	battlefield_preview.size_flags_horizontal = Control.SIZE_FILL
+	row.add_child(battlefield_preview)
+	var map_label := _label(TutorialLessons.text(["PLANSZA", "BATTLEFIELD"]), 16, GOLD)
+	map_label.size_flags_horizontal = Control.SIZE_FILL
+	map_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	map_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(map_label)
 	battlefield_choice = OptionButton.new()
 	battlefield_choice.name = "BattlefieldChoice"
-	battlefield_choice.custom_minimum_size.y = 66
+	battlefield_choice.custom_minimum_size.y = 60
+	battlefield_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for title in Battlefields.TITLES:
 		battlefield_choice.add_item(L10n.t(title))
 	battlefield_choice.selected = Battlefields.index(game.presentation.battlefield)
-	pane.add_child(battlefield_choice)
+	row.add_child(battlefield_choice)
 	Epic.option(battlefield_choice, 20)
 	battlefield_choice.item_selected.connect(func(index: int) -> void:
 		game._set_battlefield(Battlefields.IDS[index])
 		battlefield_preview.texture = game.epic_battlefield_texture)
-	pane.add_child(_label("Sceneria nie zmienia zasad ani premii rasy.", 17))
 
 func select_race(index: int) -> void:
 	if index < 0 or index >= Catalog.RACE_TITLES.size():
@@ -514,6 +537,7 @@ func select_race(index: int) -> void:
 	var source := load(Catalog.portrait(index)) as Texture2D
 	var portrait := AtlasTexture.new()
 	portrait.atlas = source
+	portrait.filter_clip = true
 	portrait.region = Rect2(0, 0, source.get_width(), source.get_height())
 	hero_art.texture = portrait
 	_fit_race_portrait()
@@ -532,10 +556,9 @@ func select_race(index: int) -> void:
 	if not unlocked:
 		bonus.text = L10n.t("Odblokowanie: poziom %d • Twój poziom: %d") % [game.account.UNLOCK_LEVELS[index], game.account.level()]
 	race_detail.add_child(bonus)
-	var confirm := find_child("ConfirmFaction", true, false) as Button
-	confirm.disabled = not unlocked
-	confirm.text = L10n.t("GRAJ: %s") % L10n.t(Catalog.RACE_TITLES[index]).to_upper() if unlocked else L10n.t("ZABLOKOWANE • POZIOM %d") % game.account.UNLOCK_LEVELS[index]
-	Epic._fit_button(confirm)
+	race_confirm.disabled = not unlocked
+	race_confirm.text = L10n.t("GRAJ: %s") % L10n.t(Catalog.RACE_TITLES[index]).to_upper() if unlocked else L10n.t("ZABLOKOWANE • POZIOM %d") % game.account.UNLOCK_LEVELS[index]
+	Epic._fit_button(race_confirm)
 
 func _fit_race_portrait() -> void:
 	if hero_art == null or hero_art.texture == null or hero_art.size.x <= 0:
@@ -543,11 +566,12 @@ func _fit_race_portrait() -> void:
 	var crop := hero_art.texture as AtlasTexture
 	if crop == null:
 		return
-	var source: Vector2 = crop.atlas.get_size()
-	# Keep faces in view when the phone's aspect ratio crops the tall painting.
-	var crop_height: float = minf(source.y, source.x * hero_art.size.y / hero_art.size.x)
-	var crop_top: float = clampf(source.y * 0.16 - crop_height * 0.45, 0, source.y - crop_height)
-	crop.region = Rect2(0, crop_top, source.x, crop_height)
+	var source: Vector2 = crop.atlas.get_size() * Vector2(1.0, 0.86)
+	if hero_art.size.y <= 0:
+		return
+	var cover := maxf(hero_art.size.x / source.x, hero_art.size.y / source.y)
+	var region := hero_art.size / cover
+	crop.region = Rect2(Vector2((source.x - region.x) * 0.5, 0), region)
 
 func _pick_role(index: int) -> void:
 	race_role = index
@@ -750,13 +774,19 @@ func _responsive_layout() -> void:
 		margin.offset_right = safe.end.x - size.x
 		margin.offset_bottom = safe.end.y - size.y
 	if mode == "race" and is_instance_valid(race_pages):
-		race_pages.vertical = not wide
-		hero_art.custom_minimum_size.y = 110 if wide else 220
-		race_detail.custom_minimum_size.y = 60 if wide else 92
+		var split := safe.size.x >= 680 and safe.size.x >= safe.size.y * 0.96
+		race_pages.vertical = not split
+		race_start_row.vertical = not split
+		race_choices.columns = 2 if split else 4
+		var short := safe.size.y < 1050
+		race_confirm.custom_minimum_size.y = 78 if short else 88
+		for child in race_navigation.get_children():
+			(child as Button).custom_minimum_size.y = 58 if short else 66
+		battlefield_choice.add_theme_font_size_override("font_size", 17 if safe.size.x < 640 else 20)
 		for card in race_cards:
-			card.custom_minimum_size.y = 100 if wide else 142
+			card.custom_minimum_size.y = 100 if short else 128
 			var stack := card.get_child(0) as VBoxContainer
-			(stack.get_child(0) as Control).custom_minimum_size.y = 54 if wide else 89
+			(stack.get_child(0) as Control).custom_minimum_size.y = 52 if short else 76
 		_fit_race_portrait()
 	if mode == "home" and is_instance_valid(home_dock):
 		_layout_home(safe)

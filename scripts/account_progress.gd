@@ -1,6 +1,7 @@
 extends RefCounted
 ## Device-local account progression; battle stats never depend on account level.
 signal changed
+const Wallet = preload("res://scripts/account_wallet.gd")
 const MAX_LEVEL := 20
 const UNLOCK_LEVELS := [1, 1, 5, 10]
 const MATCH_WIN_XP := 50
@@ -8,9 +9,11 @@ const MATCH_LOSS_XP := 25
 const WAVE_XP := 20
 const MAX_REWARDED_WAVES := 20
 const HISTORY_LIMIT := 64
+const PENDING_SHARD_LIMIT := 1024
 var config_path := "user://account_progress.cfg"
 var total_xp := 0
 var claimed_matches := PackedStringArray()
+var pending_duel_shards: Dictionary = {}
 var campaign_completed := PackedStringArray()
 var campaign_stars: Dictionary = {}
 var campaign_choices: Dictionary = {}
@@ -61,6 +64,12 @@ func _load_file(path: String) -> bool:
 	for match_id in history:
 		if match_id.is_empty() or match_id.length() > 128:
 			return false
+	var payouts = config.get_value("account", "pending_duel_shards", {})
+	if not payouts is Dictionary or payouts.size() > PENDING_SHARD_LIMIT:
+		return false
+	for match_id in payouts:
+		if not match_id is String or not Wallet.valid_match_id(match_id) or not Wallet.valid_duel_reward(payouts[match_id]):
+			return false
 	var completed = config.get_value("account", "campaign_completed", PackedStringArray())
 	if not completed is PackedStringArray or completed.size() > 256:
 		return false
@@ -82,6 +91,7 @@ func _load_file(path: String) -> bool:
 	campaign_last_mission = last
 	total_xp = value
 	claimed_matches = history
+	pending_duel_shards = payouts
 	campaign_completed = completed
 	campaign_stars = ratings
 	campaign_choices = decisions
@@ -94,6 +104,7 @@ func _save() -> bool:
 	config.set_value("account", "version", 1)
 	config.set_value("account", "total_xp", total_xp)
 	config.set_value("account", "claimed_matches", claimed_matches)
+	config.set_value("account", "pending_duel_shards", pending_duel_shards)
 	config.set_value("account", "campaign_completed", campaign_completed)
 	config.set_value("account", "campaign_stars", campaign_stars)
 	config.set_value("account", "campaign_choices", campaign_choices)
@@ -121,24 +132,33 @@ func remember_campaign(mission_id: String) -> bool:
 		return false
 	return true
 
-func claim_match(match_id: String, victory: bool, finished_waves: int, battle_seconds: float) -> Dictionary:
+func claim_match(match_id: String, victory: bool, finished_waves: int, battle_seconds: float, shards: int = 0) -> Dictionary:
 	var before: int = level()
 	var result := {"gained": 0, "before_level": before, "level": before, "before_xp": total_xp, "after_xp": total_xp, "unlocked": [], "status": "ineligible"}
 	if match_id.is_empty() or match_id.length() > 128 or finished_waves < 1 or battle_seconds <= 0.0:
 		return result
+	if shards != 0 and (not Wallet.valid_match_id(match_id) or not Wallet.valid_duel_reward(shards)):
+		return result
 	if claimed_matches.has(match_id):
 		result["status"] = "already_claimed"
+		return result
+	if shards > 0 and pending_duel_shards.size() >= PENDING_SHARD_LIMIT:
+		result["status"] = "save_failed"
 		return result
 	var old_xp: int = total_xp
 	var old_history: PackedStringArray = claimed_matches.duplicate()
 	var earned: int = (MATCH_WIN_XP if victory else MATCH_LOSS_XP) + WAVE_XP * clampi(finished_waves, 0, MAX_REWARDED_WAVES)
 	total_xp = mini(xp_for_level(MAX_LEVEL), total_xp + earned)
 	claimed_matches.append(match_id)
+	if shards > 0:
+		pending_duel_shards[match_id] = shards
 	while claimed_matches.size() > HISTORY_LIMIT:
 		claimed_matches.remove_at(0)
 	if not _save():
 		total_xp = old_xp
 		claimed_matches = old_history
+		if shards > 0:
+			pending_duel_shards.erase(match_id)
 		result["status"] = "save_failed"
 		return result
 	result["status"] = "saved"

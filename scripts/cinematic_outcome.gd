@@ -22,6 +22,7 @@ var account
 var account_reward: Dictionary = {}
 var ad_service
 var ad_match_id := ""
+var ad_offer := true
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -162,6 +163,7 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 		var ad_panel = preload("res://scripts/rewarded_ad_panel.gd").new()
 		ad_panel.service = ad_service
 		ad_panel.match_id = ad_match_id
+		ad_panel.ad_offer = ad_offer
 		inside.add_child(ad_panel)
 		ad_service.fullscreen_changed.connect(_ad_fullscreen_changed)
 	# Navigation stays on screen even when a reward offer makes the page taller.

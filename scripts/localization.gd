@@ -7,6 +7,8 @@ const MESSAGES := {
 	"ELF CARRIER": ["ELFI TRAGARZ", "ELF CARRIER"],
 	"ELF SABOTEUR": ["ELFIA SABOTAŻYSTKA", "ELF SABOTEUR"],
 	"ELF DEFENDER": ["OBROŃCA GAJU", "ELF DEFENDER"],
+	"GOBLIN CARRIER": ["GOBLIŃSKI TRAGARZ", "GOBLIN CARRIER"],
+	"GOBLIN DEFENDER": ["GOBLIŃSKI OBROŃCA", "GOBLIN DEFENDER"],
 	"Protect your vault!": ["Chroń swój skarbiec!", "Protect your vault!"],
 	"Pokazuj podsumowanie po każdej fali": ["Pokazuj podsumowanie po każdej fali", "Show summary after every wave"],
 	"WYNIK": ["WYNIK", "REPORT"],

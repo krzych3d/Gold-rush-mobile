@@ -6,6 +6,7 @@ const Wallet = preload("res://scripts/account_wallet.gd")
 const Provider = preload("res://scripts/native_rewarded_provider.gd")
 const MIN_BATTLE_SECONDS := 15.0
 var wallet = Wallet.new()
+var duel_account
 var provider
 var eligible_match := ""
 var state := "idle"
@@ -40,6 +41,32 @@ func register_result(match_id: String, ordinary_duel: bool, finished_waves: int,
 
 func supported() -> bool:
 	return is_instance_valid(provider) and provider.supported()
+
+func ad_availability() -> String:
+	return provider.availability if is_instance_valid(provider) and provider is Provider else "unavailable"
+
+func bind_duel_account(account) -> void:
+	duel_account = account
+	settle_duel_payouts()
+
+func settle_duel_payouts() -> void:
+	if duel_account == null:
+		return
+	for match_id in duel_account.pending_duel_shards.keys():
+		var payout: int = int(duel_account.pending_duel_shards[match_id])
+		if wallet.claim_duel_reward(match_id, payout) in ["saved", "already_claimed"]:
+			# The wallet keeps its receipt. A restart can replay an older saved
+			# journal safely until the next normal account save removes it.
+			duel_account.pending_duel_shards.erase(match_id)
+
+func duel_payout(match_id: String) -> int:
+	return int(wallet.duel_rewards.get(match_id, 0))
+
+func pending_duel_payout(match_id: String) -> int:
+	return int(duel_account.pending_duel_shards.get(match_id, 0)) if duel_account != null else 0
+
+func has_unsaved_rewards() -> bool:
+	return state == "pending_save" or (duel_account != null and not duel_account.pending_duel_shards.is_empty())
 
 func request_reward(match_id: String) -> bool:
 	if state == "pending_save":
@@ -105,6 +132,7 @@ func _settled_state(fallback: String = "idle") -> String:
 	return "claimed" if eligible_match in wallet.rewarded_matches else fallback
 
 func retry_pending() -> void:
+	settle_duel_payouts()
 	for token in receipts:
 		if receipts[token]["earned"] and not receipts[token]["saved"]:
 			_save_reward(token)
