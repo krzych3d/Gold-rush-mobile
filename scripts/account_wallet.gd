@@ -3,11 +3,14 @@ extends RefCounted
 signal changed
 const Skins = preload("res://scripts/unit_skins.gd")
 const AD_REWARD := 50
+const DUEL_WIN_REWARD := 10
+const DUEL_LOSS_REWARD := 5
 const MAX_BALANCE := 1000000000
 const HISTORY_LIMIT := 256
 var config_path := "user://account_wallet.cfg"
 var balance := 0
 var rewarded_matches := PackedStringArray()
+var duel_rewards: Dictionary = {}
 var owned_skins := PackedStringArray()
 var primary_valid := false
 var load_failed := false
@@ -25,22 +28,32 @@ func _load_file(path: String) -> bool:
 		return false
 	var amount = config.get_value("wallet", "balance", -1)
 	var claims = config.get_value("wallet", "rewarded_matches", PackedStringArray())
+	var duel_claims = config.get_value("wallet", "duel_rewards", {})
 	var skins = config.get_value("wallet", "owned_skins", PackedStringArray())
 	if not amount is int or amount < 0 or amount > MAX_BALANCE:
 		return false
 	if not claims is PackedStringArray or claims.size() > HISTORY_LIMIT or not skins is PackedStringArray or skins.size() > 64:
 		return false
+	if not duel_claims is Dictionary or duel_claims.size() > HISTORY_LIMIT:
+		return false
+	for id in duel_claims:
+		if not id is String or not valid_match_id(id) or not valid_duel_reward(duel_claims[id]):
+			return false
 	for id in claims:
 		if not valid_match_id(id): return false
 	for id in skins:
 		if id.length() > 100 or id.is_empty(): return false
 	balance = amount
 	rewarded_matches = claims
+	duel_rewards = duel_claims
 	owned_skins = skins
 	return true
 
 static func valid_match_id(id: String) -> bool:
 	return id.length() == 32 and id.is_valid_hex_number(false)
+
+static func valid_duel_reward(amount: Variant) -> bool:
+	return amount is int and amount in [DUEL_WIN_REWARD, DUEL_LOSS_REWARD]
 
 func owns(id: String) -> bool:
 	return id in owned_skins
@@ -62,6 +75,28 @@ func claim_ad_reward(match_id: String) -> String:
 	if not _save():
 		balance = before
 		rewarded_matches = history
+		return "save_failed"
+	changed.emit()
+	return "saved"
+
+func claim_duel_reward(match_id: String, amount: int) -> String:
+	if not valid_match_id(match_id) or not valid_duel_reward(amount):
+		return "ineligible"
+	if duel_rewards.has(match_id):
+		return "already_claimed"
+	if load_failed:
+		return "save_failed"
+	if balance > MAX_BALANCE - amount:
+		return "wallet_full"
+	var before := balance
+	var history := duel_rewards.duplicate()
+	balance += amount
+	duel_rewards[match_id] = amount
+	while duel_rewards.size() > HISTORY_LIMIT:
+		duel_rewards.erase(duel_rewards.keys()[0])
+	if not _save():
+		balance = before
+		duel_rewards = history
 		return "save_failed"
 	changed.emit()
 	return "saved"
@@ -94,6 +129,7 @@ func _save() -> bool:
 	config.set_value("wallet", "version", 1)
 	config.set_value("wallet", "balance", balance)
 	config.set_value("wallet", "rewarded_matches", rewarded_matches)
+	config.set_value("wallet", "duel_rewards", duel_rewards)
 	config.set_value("wallet", "owned_skins", owned_skins)
 	var pending: String = config_path + ".pending"
 	if config.save(pending) != OK:

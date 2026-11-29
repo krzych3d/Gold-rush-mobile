@@ -52,4 +52,4 @@ func _ready() -> void:
 func _refresh() -> void:
 	var balance: int = service.wallet.balance
 	amount.text = str(balance) if compact else Skins.text(["◆ Odłamki pamięci: %d", "◆ Memory shards: %d"]) % balance
-	retry.visible = service.state == "pending_save"
+	retry.visible = service.has_unsaved_rewards()

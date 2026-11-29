@@ -46,11 +46,12 @@ func enemy_multiplier() -> float:
 func record_spending(amount: int) -> void:
 	spent += maxi(0, amount)
 
-func artifact_lane() -> int:
-	return clampi(int(mission.get("artifact_lane", 1)), 0, 2)
+func artifact_lane(wave: int = 1) -> int:
+	var start := clampi(int(mission.get("artifact_lane", 1)), 0, 2)
+	return posmod(start + wave - 1, 3) if bool(mission.get("rotate_artifact", false)) else start
 
-func take_artifact(unit: Dictionary) -> void:
-	if rule() == "heist" and artifact_state == "vault" and int(unit["side"]) == 0 and int(unit["lane"]) == artifact_lane() and int(unit["kind"]) >= 0:
+func take_artifact(unit: Dictionary, wave: int = 1) -> void:
+	if rule() == "heist" and artifact_state == "vault" and int(unit["side"]) == 0 and int(unit["lane"]) == artifact_lane(wave) and int(unit["kind"]) >= 0:
 		unit["campaign_artifact"] = true
 		artifact_state = "carried"
 

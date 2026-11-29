@@ -20,7 +20,7 @@ func run() -> void:
 	_test_combat_event()
 	await _test_actual_ui()
 	if failures.is_empty():
-		print("Visual consistency PASSED: 1008 nonempty frames, eight distinct cells per clip, full event playback at 30/60 FPS, actual faction art across battle/cards/codex, five painted vault tiers, shared panels and bounded images")
+		print("Visual consistency PASSED: nonempty frames, eight distinct cells per clip, full event playback at 30/60 FPS, actual faction art across battle/cards/codex, five painted vault tiers, shared panels and bounded images")
 	quit(0 if failures.is_empty() else 1)
 
 func _audit_frames() -> void:
@@ -42,7 +42,7 @@ func _audit_frames() -> void:
 				signatures[hash(tile.get_data())] = true
 				total += 1
 			require(signatures.size() == 8, "Duplicated animation cells: %s row %d" % [path, row])
-	require(total == 1008, "Incomplete base/special animation inventory")
+	require(total == paths.size() * 48, "Incomplete base/special animation inventory")
 
 func _test_clocks() -> void:
 	# A real strike must produce a complete, un-offset visual reaction even when
@@ -129,6 +129,12 @@ func _test_actual_ui() -> void:
 			require(game.Catalog.illustration(game, entry) == art, "Reference guide displays a different unit")
 		var defender: Texture2D = game.guard_button.get_node("LocalizedSurface").illustration.texture
 		require(defender == game._unit_card_texture(race, 0, true), "Defender banner does not match guard art")
+		if race == 1:
+			var goblin_atlases := {}
+			for role in 4:
+				var tile: AtlasTexture = game._unit_card_texture(race, mini(role, 2), role == 3)
+				goblin_atlases[tile.atlas] = true
+			require(goblin_atlases.size() == 4, "Goblin troop roles share an atlas")
 		require(game.raid_button.get_node("LocalizedSurface").illustration.texture == game.TRAINING_ART, "Training card retains mismatched baked artwork")
 		require(game.ability_button.get_node("LocalizedSurface").illustration.texture == game._ability_card_texture(race), "Ability symbol does not match the faction")
 		require(game.invest_button.get_node("LocalizedSurface").illustration.texture == game.VAULT_TIER_ART[0], "Vault card does not use actual building art")

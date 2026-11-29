@@ -14,8 +14,8 @@ func _run_smoke() -> void:
 	root.add_child(viewer)
 	viewer.size = Vector2(720, 1280)
 	await process_frame
-	if viewer.atlases.size() != 14:
-		push_error("Expected 14 animated characters, including all 4 Voidborn roles")
+	if viewer.atlases.size() != 16:
+		push_error("Expected 16 animated characters, including distinct goblin carrier and defender")
 		quit(1)
 		return
 	for atlas in viewer.atlases:
@@ -59,7 +59,14 @@ func _run_smoke() -> void:
 			push_error("Imported Voidborn atlas failed to load: " + viewer.SHEET_PATHS[i])
 			quit(1)
 			return
-	print("Animation studio smoke test: 14 characters, Voidborn entry, specials and facing flip OK")
+	for index in [14, 15]:
+		viewer.selected_unit = index
+		viewer._refresh_labels()
+		if viewer._faction() != 1 or not viewer.stage.resource_path.ends_with("battlefield_goblins.png"):
+			push_error("New goblin roles are absent from the animation gallery")
+			quit(1)
+			return
+	print("Animation studio smoke test: 16 characters, goblin roles, Voidborn entry, specials and facing flip OK")
 	viewer.queue_free()
 	# Regression: a real melee hit must trigger the attacking unit's animation.
 	var main_scene := load("res://main.tscn") as PackedScene

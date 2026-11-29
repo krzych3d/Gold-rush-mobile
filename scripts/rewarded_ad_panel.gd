@@ -5,6 +5,8 @@ const Epic = preload("res://scripts/epic_theme.gd")
 const Balance = preload("res://scripts/currency_balance.gd")
 var service
 var match_id := ""
+var ad_offer := true
+var duel_earned: Label
 var watch: Button
 var status: Label
 func _ready() -> void:
@@ -13,6 +15,12 @@ func _ready() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 8)
 	add_child(stack)
+	duel_earned = Label.new()
+	duel_earned.name = "DuelShardReward"
+	duel_earned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	duel_earned.add_theme_color_override("font_color", Color("b6f5ba"))
+	duel_earned.add_theme_font_size_override("font_size", 18)
+	stack.add_child(duel_earned)
 	var balance := Balance.new()
 	balance.service = service
 	stack.add_child(balance)
@@ -39,6 +47,14 @@ func _watch() -> void:
 	_refresh()
 
 func _refresh() -> void:
+	var credited: int = service.duel_payout(match_id)
+	var pending: int = service.pending_duel_payout(match_id)
+	duel_earned.visible = credited > 0 or pending > 0
+	duel_earned.text = Skins.text(["+%d odłamków za pojedynek", "+%d shards for the duel"]) % credited if credited > 0 else Skins.text(["+%d odłamków czeka na zapis", "+%d shards are waiting to be saved"]) % pending
+	watch.visible = ad_offer
+	status.visible = ad_offer
+	if not ad_offer:
+		return
 	watch.text = Skins.text(["OBEJRZYJ REKLAMĘ • +50 ODŁAMKÓW", "WATCH AD • +50 MEMORY SHARDS"])
 	watch.disabled = false
 	if match_id in service.wallet.rewarded_matches:
@@ -60,7 +76,13 @@ func _refresh() -> void:
 		status.text = Skins.text(["Portfel jest pełny. Wydaj odłamki na stroje.", "Your wallet is full. Spend shards on costumes."])
 	elif not service.supported():
 		watch.disabled = true
-		status.text = Skins.text(["Reklamy z nagrodą są dostępne w obsługiwanej wersji Android.", "Rewarded ads are available in the supported Android build."])
+		match service.ad_availability():
+			"not_configured":
+				status.text = Skins.text(["Reklamy nie są skonfigurowane w tym wydaniu.", "Ads are not configured for this release."])
+			"bridge_missing":
+				status.text = Skins.text(["System Android nie uruchomił modułu reklam. Odłamki za pojedynek są naliczane osobno.", "Android could not start the ad module. Duel shards are awarded separately."])
+			_:
+				status.text = Skins.text(["Reklamy z nagrodą są dostępne na Androidzie.", "Rewarded ads are available on Android."])
 	elif service.state == "unavailable":
 		status.text = Skins.text(["Nie udało się wczytać reklamy. Sprawdź połączenie lub spróbuj później.", "Ad could not load. Check your connection or try again later."])
 	elif service.state == "skipped":

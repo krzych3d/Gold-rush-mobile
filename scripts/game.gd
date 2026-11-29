@@ -231,6 +231,8 @@ var banner_texture: Texture2D = preload("res://assets/world/war_banner.svg")
 func _ready() -> void:
 	if reward_ads == null:
 		reward_ads = get_node_or_null("/root/RewardedAds")
+	if is_instance_valid(reward_ads):
+		reward_ads.bind_duel_account(account)
 	if get_tree().has_meta(PENDING_REWARD_META):
 		var pending = get_tree().get_meta(PENDING_REWARD_META)
 		if pending is Dictionary and int(pending.get("after_xp", -1)) == account.total_xp:
@@ -633,7 +635,8 @@ func _campaign_hud() -> String:
 				return status + StoryCampaign.copy(" • Skarbiec %d/%d • czas %.0f s", " • Treasury %d/%d • time %.0f s") % [campaign_delivered, int(data["target"]), campaign_state.battle_seconds]
 			"heist":
 				var state: String = StoryCampaign.copy("W KOMORZE", "IN THE CHAMBER") if campaign_state.artifact_state == "vault" else StoryCampaign.copy("W DRODZE", "IN TRANSIT") if campaign_state.artifact_state == "carried" else StoryCampaign.copy("DOSTARCZONY", "DELIVERED")
-				return status + StoryCampaign.copy(" • Kamień %d/1 • alejka %d • %s", " • Stone %d/1 • lane %d • %s") % [1 if campaign_state.artifact_state == "delivered" else 0, campaign_state.artifact_lane() + 1, state]
+				var artifact: String = StoryCampaign.localized(data.get("artifact_name", ["Kamień", "Stone"]))
+				return status + StoryCampaign.copy(" • %s %d/1 • alejka %d • %s", " • %s %d/1 • lane %d • %s") % [artifact, 1 if campaign_state.artifact_state == "delivered" else 0, campaign_state.artifact_lane(wave) + 1, state]
 			"undying":
 				return status + StoryCampaign.copy(" • Powroty: %d • powracający mają 60%% PŻ", " • Returns: %d • risen bodies have 60%% HP") % campaign_state.rebirths
 			"escort":
@@ -1614,7 +1617,7 @@ func _simulate(dt: float) -> void:
 				unit["action_time"] = 0.0
 				unit["returning"] = true
 				if campaign_index >= 0 and campaign_state != null:
-					campaign_state.take_artifact(unit)
+					campaign_state.take_artifact(unit, wave)
 				# Reset pose phase exactly on direction reversal; return uses mirrored frames.
 				unit["action_time"] = 0.0
 		else:
@@ -1656,7 +1659,14 @@ func _check_vaults() -> bool:
 	if gold[0] > 0 and gold[1] > 0:
 		return false
 	var rewarded_waves: int = account_finished_waves + (1 if account_wave_active else 0)
-	account_reward = account.claim_match(account_match_id, gold[1] <= 0 and gold[0] > 0, rewarded_waves, account_battle_seconds)
+	var won: bool = gold[1] <= 0 and gold[0] > 0
+	var drawn: bool = gold[1] <= 0 and gold[0] <= 0
+	var shards := 0
+	if is_inside_tree() and is_instance_valid(reward_ads) and not drawn:
+		shards = AccountProgress.Wallet.DUEL_WIN_REWARD if won else AccountProgress.Wallet.DUEL_LOSS_REWARD
+	account_reward = account.claim_match(account_match_id, won, rewarded_waves, account_battle_seconds, shards)
+	if shards > 0 and account_reward.get("status") == "saved":
+		reward_ads.settle_duel_payouts()
 	phase = "END"
 	remaining = 0.0
 	if gold[0] <= 0 and gold[1] <= 0:
@@ -1680,9 +1690,12 @@ func _show_cinematic_result() -> void:
 	result_overlay.music_enabled = presentation.music_enabled
 	result_overlay.account = account
 	result_overlay.account_reward = account_reward
-	if is_instance_valid(reward_ads) and reward_ads.register_result(account_match_id, true, account_finished_waves + (1 if account_wave_active else 0), account_battle_seconds, str(account_reward.get("status", ""))):
-		result_overlay.ad_service = reward_ads
-		result_overlay.ad_match_id = account_match_id
+	if is_instance_valid(reward_ads):
+		var offer: bool = reward_ads.register_result(account_match_id, true, account_finished_waves + (1 if account_wave_active else 0), account_battle_seconds, str(account_reward.get("status", "")))
+		if offer or reward_ads.duel_payout(account_match_id) > 0 or reward_ads.pending_duel_payout(account_match_id) > 0:
+			result_overlay.ad_service = reward_ads
+			result_overlay.ad_match_id = account_match_id
+			result_overlay.ad_offer = offer
 	add_child(result_overlay)
 	result_overlay.play_again_requested.connect(_restart_match)
 	result_overlay.main_menu_requested.connect(_return_to_main_menu)
@@ -2380,7 +2393,7 @@ func _character_key_for_race(race: int, kind: int, is_guard: bool = false) -> St
 		0:
 			return "dwarf_defender" if is_guard or role == 0 else "dwarf_carrier" if role == 1 else "arcane_mage"
 		1:
-			return "goblin_raider" if is_guard or role != 2 else "goblin_saboteur"
+			return "goblin_defender" if is_guard else ["goblin_raider", "goblin_carrier", "goblin_saboteur"][role]
 		2:
 			return "elf_defender" if is_guard else ["elf_ranger", "elf_carrier", "elf_saboteur"][role]
 		3:
@@ -2933,7 +2946,7 @@ func _draw_campaign_marks() -> void:
 		return
 	var warning: int = campaign_state.danger_lane(wave)
 	var heist: bool = campaign_state.rule() == "heist"
-	var marked: int = campaign_state.artifact_lane() if heist else campaign_state.boss_lane(wave)
+	var marked: int = campaign_state.artifact_lane(wave) if heist else campaign_state.boss_lane(wave)
 	var escort: bool = campaign_state.rule() == "escort"
 	for path in 3:
 		if path != warning and (path != marked or (not escort and not heist and campaign_state.boss_max <= 0.0)):

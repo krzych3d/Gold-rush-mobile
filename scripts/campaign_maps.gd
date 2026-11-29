@@ -1,6 +1,6 @@
 extends RefCounted
 ## Campaign-only illustrations and authored lane centerlines in image UV space.
-## UVs use the complete, uncropped 1672 x 941 artwork; both factions share
+## UVs use the complete, uncropped artwork; both factions share
 ## exactly the same road, reversing progress rather than mirroring the terrain.
 const SIZE := Vector2(2400.0, 1350.0)
 const ASSETS := [
@@ -13,9 +13,13 @@ const ASSETS := [
 	"res://assets/epic/world/campaign_breathing_mountain.jpg",
 	"res://assets/epic/story/throne.jpg",
 	"res://assets/epic/story/funeral_city.jpg",
-	"res://assets/epic/world/campaign_market.jpg"
+	"res://assets/epic/world/campaign_market.jpg",
+	"res://assets/epic/world/campaign_silk_tunnel.jpg",
+	"res://assets/epic/world/campaign_market.jpg",
+	"res://assets/epic/world/battlefield_goblins.png",
+	"res://assets/epic/world/campaign_fate_loom.jpg",
 ]
-const LAYOUTS := [0, 1, 2, 5, 0, 3, 1, 3, 4, 6]
+const LAYOUTS := [0, 1, 2, 5, 0, 3, 1, 3, 4, 6, 7, 6, 8, 9]
 const X_START := 0.105
 const X_END := 0.905
 # Seven equally spaced horizontal stations. Feet, not sprite centers, follow
@@ -56,6 +60,21 @@ const ROAD_Y := [
 		[0.423, 0.423, 0.423, 0.423, 0.423, 0.423, 0.423],
 		[0.580, 0.580, 0.580, 0.580, 0.580, 0.580, 0.580],
 		[0.750, 0.750, 0.750, 0.750, 0.750, 0.750, 0.750]
+	],
+	[
+		[0.472, 0.470, 0.468, 0.465, 0.463, 0.459, 0.456],
+		[0.615, 0.613, 0.610, 0.604, 0.601, 0.599, 0.598],
+		[0.755, 0.755, 0.754, 0.751, 0.750, 0.748, 0.746]
+	],
+	[
+		[0.363, 0.342, 0.339, 0.326, 0.343, 0.340, 0.361],
+		[0.525, 0.533, 0.528, 0.520, 0.532, 0.530, 0.530],
+		[0.694, 0.729, 0.721, 0.715, 0.724, 0.724, 0.700]
+	],
+	[
+		[0.440, 0.434, 0.431, 0.433, 0.429, 0.431, 0.438],
+		[0.592, 0.587, 0.587, 0.587, 0.587, 0.587, 0.590],
+		[0.766, 0.762, 0.767, 0.766, 0.766, 0.763, 0.761]
 	]
 ]
 

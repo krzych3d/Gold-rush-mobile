@@ -7,9 +7,18 @@ const Profile = preload("res://scripts/account_progress.gd")
 const Loadout = preload("res://scripts/cosmetic_loadout.gd")
 const Skins = preload("res://scripts/unit_skins.gd")
 const Config = preload("res://scripts/rewarded_ads_config.gd")
+const Native = preload("res://scripts/native_rewarded_provider.gd")
 var failures: Array[String] = []
 var prefix := "user://qa-ads-" + Crypto.new().generate_random_bytes(6).hex_encode()
 var paths: Array[String] = []
+
+class AndroidSignalBridge extends RefCounted:
+	signal ad_loaded(token: String)
+	signal ad_shown(token: String)
+	signal reward_earned(token: String)
+	signal ad_closed(token: String)
+	signal ad_failed(token: String, stage: String)
+	signal privacy_closed(success: bool)
 
 func _initialize() -> void: call_deferred("run")
 func require(value: bool, message: String) -> void:
@@ -38,6 +47,8 @@ func settle() -> void:
 
 func run() -> void:
 	_wallet()
+	await _native_signals()
+	await _duel_payouts()
 	await _callbacks()
 	await _player_journey()
 	for path in paths:
@@ -45,6 +56,43 @@ func run() -> void:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	print("Rewarded ads PASSED: opt-in duel-only offers, native callback contract, duplicate/late callbacks, cancel/offline/skip/timeout, atomic wallet/purchases, save retry, PL/EN and phone layouts" if failures.is_empty() else "Rewarded ads FAILED: %d" % failures.size())
 	quit(0 if failures.is_empty() else 1)
+
+func _native_signals() -> void:
+	var provider = Native.new()
+	var bridge := AndroidSignalBridge.new()
+	var received: Array[String] = []
+	provider.earned.connect(func(token: String) -> void: received.append(token))
+	require(not bridge.has_method("load_rewarded") and provider._bind_bridge(bridge) and provider.supported(), "Android bridge wrongly requires reflective access to its Java methods")
+	provider._bind_bridge(bridge)
+	bridge.reward_earned.emit("reward")
+	await process_frame
+	require(received.size() == 1, "Android signal binding drops or duplicates earned rewards")
+	provider.free()
+
+func _duel_payouts() -> void:
+	var profile_path := file_path("duel-profile")
+	var wallet_path := file_path("duel-wallet")
+	var account = Profile.new(profile_path)
+	var service = make_service("duel-unused")
+	service.wallet = RejectWallet.new(wallet_path)
+	var win := match_id(120)
+	var loss := match_id(121)
+	require(account.claim_match(win, true, 1, 20.0, 10)["status"] == "saved", "A completed win lacks its pending shard grant")
+	require(account.claim_match(loss, false, 1, 20.0, 5)["status"] == "saved", "A completed defeat lacks its pending shard grant")
+	service.bind_duel_account(account)
+	require(service.wallet.balance == 0 and service.pending_duel_payout(win) == 10 and service.has_unsaved_rewards(), "A failed wallet write consumes the pending grant")
+	account = Profile.new(profile_path)
+	service.wallet = Wallet.new(wallet_path)
+	service.bind_duel_account(account)
+	require(service.wallet.balance == 15 and service.duel_payout(loss) == 5 and not service.has_unsaved_rewards(), "Pending duel shards are lost when restarting")
+	service.bind_duel_account(Profile.new(profile_path))
+	require(service.wallet.balance == 15 and account.claim_match(win, true, 1, 20.0, 10)["status"] == "already_claimed", "A replayed save doubles a finished duel")
+	authorize(service, 120)
+	service.request_reward(win)
+	complete(service)
+	require(Wallet.new(wallet_path).balance == 65, "An optional ad cannot add 50 shards independently of the duel award")
+	service.queue_free()
+	await process_frame
 
 func _wallet() -> void:
 	var path: String = file_path("wallet")
@@ -179,11 +227,12 @@ func _player_journey() -> void:
 	await settle()
 	var panel = game.result_overlay.find_child("DuelRewardedAd", true, false)
 	require(panel != null and not panel.watch.disabled and service.provider.load_count == 0, "Ordinary result lacks a voluntary untouched ad offer")
+	require(service.wallet.balance == 10 and panel.duel_earned.text.begins_with("+10"), "The actual victory screen does not display and award 10 shards")
 	var gold: Array = game.gold.duplicate()
 	var xp: int = game.account.total_xp
 	panel.watch.pressed.emit()
 	complete(service)
-	require(service.wallet.balance == 50 and panel.watch.disabled and game.gold == gold and game.account.total_xp == xp, "Ad button changes battle gold/XP or fails to update the saved wallet")
+	require(service.wallet.balance == 60 and panel.watch.disabled and game.gold == gold and game.account.total_xp == xp, "Ad button changes battle gold/XP or fails to update the saved wallet")
 	for language in ["pl", "en"]:
 		game._change_language(language)
 		# Results retain their own scene language; verify the actual ad panel copy.
@@ -196,6 +245,18 @@ func _player_journey() -> void:
 			require(game.result_overlay.find_child("MainMenu", true, false) != null, "Result navigation requires watching an ad")
 			var navigation: Control = game.result_overlay.find_child("ResultNavigation", true, false)
 			require(navigation.get_global_rect().position.y >= 0 and navigation.get_global_rect().end.y <= dimensions.y + 0.1, "Optional advertising pushes result navigation off screen")
+	game.result_overlay.queue_free()
+	game.result_overlay = null
+	await settle()
+	game._choose_faction(1)
+	game.gold = [950, 950]
+	game._begin_attack()
+	game.account_battle_seconds = 10.0
+	game.gold[0] = 0
+	game._check_vaults()
+	await settle()
+	panel = game.result_overlay.find_child("DuelRewardedAd", true, false)
+	require(panel != null and not panel.watch.visible and service.wallet.balance == 65 and panel.duel_earned.text.begins_with("+5"), "A short completed defeat lacks its 5 ad-independent shards")
 	game.result_overlay.queue_free()
 	game.result_overlay = null
 	await settle()
@@ -212,6 +273,7 @@ func _player_journey() -> void:
 	game._show_main_menu()
 	game._open_wardrobe()
 	service.wallet.balance = 400
+	game.wardrobe_overlay._select_race(0)
 	game.wardrobe_overlay._select_skin("royal_ash")
 	game.wardrobe_overlay.equip_button.pressed.emit()
 	require(service.wallet.balance == 0 and service.wallet.owns("royal_ash") and game._equipped_skin(0) == "royal_ash", "Real costume purchase/equip action loses currency or ownership")

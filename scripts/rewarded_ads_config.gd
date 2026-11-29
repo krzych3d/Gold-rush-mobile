@@ -17,3 +17,9 @@ static func app_id(debug: bool) -> String:
 	return TEST_APP_ID if debug else _read("app_id")
 static func unit_id(debug: bool) -> String:
 	return TEST_UNIT_ID if debug else _read("rewarded_unit_id")
+
+static func runtime_test_mode() -> bool:
+	if OS.is_debug_build():
+		return true
+	var config := ConfigFile.new()
+	return config.load(CONFIG) == OK and config.get_value("runtime", "preview_test_ads", false) == true

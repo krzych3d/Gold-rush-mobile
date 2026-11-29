@@ -39,7 +39,7 @@ func run() -> void:
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute(save_path + suffix)
 	if failures.is_empty():
-		print("Story campaign PASSED: ten chapters, PL/EN voice playback, safe dialogue skip, save migration/rollback, immutable decisions, artifact pickup/loss/return, rebirth, bosses, escort, context, pause and rotation")
+		print("Story campaign PASSED: fourteen chapters, PL/EN voice playback, safe dialogue skip, save migration/rollback, immutable decisions, rotating artifact, rebirth, bosses, escort, context, pause and rotation")
 	quit(0 if failures.is_empty() else 1)
 
 func _test_persistence() -> void:
@@ -333,6 +333,19 @@ func _test_goblin_rules() -> void:
 	var heist: int = Story.index_for_id("goblin_contract")
 	var curse: int = Story.index_for_id("goblin_funeral")
 	require(heist >= 0 and curse > heist and Story.chapter_number(heist) == 1 and Story.chapter_number(curse) == 2, "Goblin chapters are missing or numbered as dwarven continuations")
+	var chapters := Story.indices_for_race(1)
+	require(chapters.size() == 7 and Story.MISSIONS[chapters[-1]]["id"] == "goblin_last_thread", "A full seven-chapter goblin campaign must end at the Loom")
+	var rotating = fixture(Story.index_for_id("goblin_ledger"))
+	rotating.phase = "ATTACK"
+	rotating.wave = 2
+	rotating._spawn(0, 2, 0, 0.999)
+	rotating._simulate(0.05)
+	require(rotating.campaign_state.artifact_state == "vault", "The cipher remains accessible at last wave's location")
+	rotating.units.clear()
+	rotating._spawn(0, 0, 0, 0.999)
+	rotating._simulate(0.05)
+	require(rotating.campaign_state.artifact_state == "carried", "The cipher cannot be collected from the new lane")
+	rotating.free()
 	var game = fixture(heist)
 	game.phase = "ATTACK"
 	game.campaign_delivered = 1000

@@ -133,7 +133,7 @@ It is his own voice, coming from the metal. Borin pulls the coin away from his b
 
 At the exit they find four crests and the space where a fifth was carefully chiselled away. One sentence survives below: ‘The first debt remains unpaid.’ Thorgar takes a fragment to the mint. For the first time he wants to read a document he once merely signed."""]}
 ]
-const MISSIONS = FIRST_CHAPTERS + preload("res://scripts/dwarf_chapters.gd").MISSIONS + preload("res://scripts/goblin_chapters.gd").MISSIONS + preload("res://scripts/goblin_market_chapter.gd").MISSIONS
+const MISSIONS = FIRST_CHAPTERS + preload("res://scripts/dwarf_chapters.gd").MISSIONS + preload("res://scripts/goblin_chapters.gd").MISSIONS + preload("res://scripts/goblin_market_chapter.gd").MISSIONS + preload("res://scripts/goblin_finale_chapters.gd").MISSIONS
 var game
 var mode := "menu"
 var index := 0
