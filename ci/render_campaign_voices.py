@@ -12,11 +12,6 @@ import unicodedata
 import subprocess
 import zipfile
 
-import numpy as np
-import onnxruntime as ort
-from piper import PiperConfig, PiperVoice, SynthesisConfig
-
-
 VOICE_REVISION = "7d1912925c997866f80a3948d2122926c87a6058"
 RENDER_REVISION = "expressive-v2"
 SAMPLE_RATE = 22050
@@ -169,6 +164,10 @@ def clip_key(voice: Voice, text: str) -> str:
 
 
 def render_batch(model: str, items: list, models_dir: Path, cache: Path) -> int:
+    import numpy as np
+    import onnxruntime as ort
+    from piper import PiperConfig, PiperVoice, SynthesisConfig
+
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
