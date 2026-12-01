@@ -17,6 +17,8 @@ on:
       - 'ci/prepare_android_ads.py'
       - 'ci/configure_signing.py'
       - 'ci/verify_android_apk.py'
+      - 'ci/render_campaign_voices.py'
+      - 'ci/collect_campaign_voices.gd'
       - '.github/workflows/android-debug.yml'
 
 permissions:
@@ -50,7 +52,7 @@ jobs:
     needs: signing
     if: needs.signing.outputs.configured == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       GODOT_VERSION: "4.2.2"
     steps:
@@ -106,7 +108,35 @@ jobs:
         run: python3 ci/prepare_android_ads.py
       - name: Render original fantasy soundtrack (offline, no game CPU cost)
         run: python3 ci/render_menu_music.py
+      - name: Cache rendered campaign audio (PL and EN)
+        id: campaign-audio
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/campaign-voice-packs
+          key: ${{ runner.os }}-campaign-voices-${{ hashFiles('ci/render_campaign_voices.py', 'ci/collect_campaign_voices.gd', 'scripts/story_campaign.gd', 'assets/audio/campaign/VOICE_CREDITS.txt') }}
+      - name: Set up Python for campaign audio
+        if: steps.campaign-audio.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare pinned offline campaign voice models
+        if: steps.campaign-audio.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/campaign-voice-venv"
+          "$RUNNER_TEMP/campaign-voice-venv/bin/pip" install 'piper-tts==1.8.0' numpy onnxruntime
+          "$RUNNER_TEMP/campaign-voice-venv/bin/python" ci/render_campaign_voices.py --self-test
+          command -v ffmpeg
+          mkdir -p "$RUNNER_TEMP/campaign-models"
+          BASE='https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058'
+          for model in pl/pl_PL/darkman/medium/pl_PL-darkman-medium pl/pl_PL/gosia/medium/pl_PL-gosia-medium en/en_US/libritts/high/en_US-libritts-high; do
+            for suffix in .onnx .onnx.json; do
+              curl -fL --retry 3 -o "$RUNNER_TEMP/campaign-models/${model##*/}$suffix" "$BASE/$model$suffix"
+            done
+          done
       - name: Import and export debug APK
+        env:
+          CAMPAIGN_AUDIO_CACHE_HIT: ${{ steps.campaign-audio.outputs.cache-hit }}
         run: |
           set -euo pipefail
           echo "ANDROID_HOME=$ANDROID_HOME JAVA_HOME=$JAVA_HOME"
@@ -115,6 +145,18 @@ jobs:
             echo "::error::Godot script or scene failed to load; refusing to publish a broken APK."
             exit 1
           fi
+          echo "Preparing campaign audio for this source revision..."
+          if [[ "$CAMPAIGN_AUDIO_CACHE_HIT" != 'true' ]]; then
+            ./godot --headless --path . --script res://ci/collect_campaign_voices.gd -- "$RUNNER_TEMP/campaign-pages.json"
+            "$RUNNER_TEMP/campaign-voice-venv/bin/python" ci/render_campaign_voices.py "$RUNNER_TEMP/campaign-pages.json" "$RUNNER_TEMP/campaign-models" "$RUNNER_TEMP/campaign-pcm" "$RUNNER_TEMP/campaign-voice-packs" --workers 4
+          fi
+          # Never package old committed clips in place of regenerated ones.
+          test -s "$RUNNER_TEMP/campaign-voice-packs/goblin_contract-pl.zip"
+          test -s "$RUNNER_TEMP/campaign-voice-packs/goblin_contract-en.zip"
+          test -s "$RUNNER_TEMP/campaign-voice-packs/dwarf_bells-pl.zip"
+          test -s "$RUNNER_TEMP/campaign-voice-packs/dwarf_bells-en.zip"
+          rm -f assets/audio/campaign/*.zip
+          cp "$RUNNER_TEMP/campaign-voice-packs/"*.zip assets/audio/campaign/
           echo "Smoke-testing startup scene..."
           ./godot --headless --path . --quit-after 15 2>&1 | tee smoke.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script|Invalid call|Invalid access" smoke.log; then
