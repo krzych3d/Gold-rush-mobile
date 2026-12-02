@@ -1,5 +1,20 @@
 {
   "assets": {
+    "assets/audio/tad/battle.ogg": {
+      "bytes": 1048992,
+      "git_blob_sha1": "1ccc4bdc320a1ac16fe1f32c13f324b3e71d5f49",
+      "sha256": "803fde4e21798e42f17bd87e9ad2a9d65c0eae15f2841aa14a5f6630f26e7e34"
+    },
+    "assets/audio/tad/loss.ogg": {
+      "bytes": 117587,
+      "git_blob_sha1": "22fc675030d336c4655dad9ea1334b554c384bd9",
+      "sha256": "6c23d1dad58777a80b9eba1ecd977cbb4fa6156ecbfb5f35d5f2c609f9ea61bb"
+    },
+    "assets/audio/tad/win.ogg": {
+      "bytes": 99758,
+      "git_blob_sha1": "ff3d45850a3764666df2d96367fd5dc1727b0dbe",
+      "sha256": "ea08525dfea8ef458803d31913e2c1513ad8a16219afea72ba573620cb3e928b"
+    },
     "assets/branding/android_background.png": {
       "bytes": 1725,
       "git_blob_sha1": "d773b1ef3e8f5713123ee1275eeb6342e4cc85b8",
@@ -35,6 +50,11 @@
         512,
         512
       ]
+    },
+    "assets/branding/godot_engine_small_dark.svg": {
+      "bytes": 7779,
+      "git_blob_sha1": "709b185a6899113e2f6ebcfa11512ae0c77f988d",
+      "sha256": "ba5c3b6887b55ca9386e6375d368ea2d84e749b387ddd33f5b72f32c2415a02a"
     },
     "assets/branding/vault_wars_icon.png": {
       "bytes": 416661,
