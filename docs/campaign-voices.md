@@ -30,3 +30,17 @@ SHA-256 of the localized source text. Regenerate the corresponding audio
 after changing dialogue so older recordings cannot play against new text.
 Voice inference runs during asset authoring. Game builds and play require no
 service, API key, model download or per-line synthesis.
+
+## Spoken text and expression
+
+The renderer keeps the original story page as the archive lookup key but strips
+quotation marks and decorative symbols from the spoken text. It preserves
+Polish accents and English contractions, normalizes ellipses and dashes into
+pauses, and chooses restrained pitch, pace, level and pause variations by
+sentence (grief, tension, urgency, question or neutral). Voices remain distinct
+by character. This is lightweight prosody, not an emotion-conditioned model.
+
+Run `python3 ci/render_campaign_voices.py --self-test` without model dependencies.
+The Android build regenerates PL/EN archives when the source or renderer changes
+and caches the generated packs. The APK contains the refreshed MP3 recordings;
+no synthesis or network connection is required during gameplay.
