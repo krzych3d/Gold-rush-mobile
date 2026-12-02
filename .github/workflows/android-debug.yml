@@ -1,9 +1,9 @@
-name: Android debug APK
+name: Vault Wars full preview APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/race-balance-2026-11-20']
+    branches: ['preview/full-game-20261202']
     paths:
       - 'project.godot'
       - 'export_presets.cfg'
@@ -29,29 +29,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  signing:
-    runs-on: ubuntu-latest
-    outputs:
-      configured: ${{ steps.check.outputs.configured }}
-    steps:
-      - name: Check persistent publisher signing identity
-        id: check
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [[ -n "$KEYSTORE" && -n "$STORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::error::APK not built or published: configure the four persistent ANDROID_KEYSTORE/KEY signing secrets. Random replacement keys break updates and progress retention."
-            exit 1
-          fi
   apk:
-    needs: signing
-    if: needs.signing.outputs.configured == 'true'
+    if: github.ref == 'refs/heads/preview/full-game-20261202'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -62,13 +41,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Configure persistent publisher signing identity
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: python3 ci/configure_signing.py
+      - name: Isolate preview from installed Vault Wars and create preview-only signer
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/vault-wars-preview.p12" -storetype PKCS12 -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Vault Wars Preview,O=Dragonforge Studio'
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          preset = Path('export_presets.cfg')
+          data = preset.read_text()
+          assert data.count('package/unique_name="com.krzych3d.goldrushmobile"') == 1
+          data = data.replace('package/unique_name="com.krzych3d.goldrushmobile"', 'package/unique_name="com.krzych3d.goldrushmobile.preview"')
+          data = data.replace('package/name="Gold Rush: Vault Wars"', 'package/name="Vault Wars Preview"')
+          for key, value in {'keystore/debug': os.environ['RUNNER_TEMP'] + '/vault-wars-preview.p12', 'keystore/debug_user': 'androiddebugkey', 'keystore/debug_password': 'android'}.items():
+              data += '\n' + key + '=' + json.dumps(value) + '\n'
+          preset.write_text(data)
+          PY
       - name: Configure Android SDK from GitHub runner
         shell: bash
         run: |
@@ -216,20 +204,20 @@ jobs:
           test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
           test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
           echo "Keystore:"
-          test -s "$RUNNER_TEMP/vault-wars-godot-export.p12"
+          test -s "$RUNNER_TEMP/vault-wars-preview.p12"
           echo "Export preset signing values:"
           grep -E "^(name|platform|keystore/debug|keystore/debug_user)=" export_presets.cfg
           mkdir -p build
-          ./godot --headless --verbose --path . --export-debug Android build/gold-rush-debug.apk 2>&1 | tee export.log
+          ./godot --headless --verbose --path . --export-debug Android build/vault-wars-preview.apk 2>&1 | tee export.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script" export.log; then
             echo "::error::Godot reported a script error during export."
             exit 1
           fi
-          test -s build/gold-rush-debug.apk
+          test -s build/vault-wars-preview.apk
           echo "APK size:"
-          ls -lh build/gold-rush-debug.apk
+          ls -lh build/vault-wars-preview.apk
       - name: Verify packaged progress backup, native ads and signing identity
-        run: python3 ci/verify_android_apk.py build/gold-rush-debug.apk
+        run: python3 ci/verify_android_apk.py build/vault-wars-preview.apk --preview --test-signature
       - name: Upload diagnostic logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -248,8 +236,8 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: gold-rush-debug-apk
-          path: build/gold-rush-debug.apk
+          name: vault-wars-full-preview-apk
+          path: build/vault-wars-preview.apk
           retention-days: 3
           if-no-files-found: error
       - name: Publish a direct APK for this source revision
@@ -257,24 +245,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -s build/gold-rush-debug.apk
+          test -s build/vault-wars-preview.apk
           SHA="$(git rev-parse HEAD)"
-          # Preview builds have their own tag; main keeps its rolling release.
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            RELEASE_TAG="debug-latest"
-            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-              gh release delete "$RELEASE_TAG" --yes --cleanup-tag
-            fi
-          else
-            RELEASE_TAG="preview-${SHA:0:12}"
-          fi
+          test "$GITHUB_REF" = 'refs/heads/preview/full-game-20261202'
+          RELEASE_TAG="full-preview-${SHA:0:12}"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" build/gold-rush-debug.apk#gold-rush-debug.apk --clobber
+            gh release upload "$RELEASE_TAG" build/vault-wars-preview.apk --clobber
           else
-            gh release create "$RELEASE_TAG" build/gold-rush-debug.apk#gold-rush-debug.apk \
+            gh release create "$RELEASE_TAG" build/vault-wars-preview.apk \
               --target "$SHA" \
-              --title "Vault Wars — Android test build ${SHA:0:12}" \
-              --notes "Test APK built from commit $SHA on $GITHUB_REF. For testing only; not a production release." \
+              --title "Vault Wars Preview — Dragonforge Studio / krzych3d (${SHA:0:12})" \
+              --notes "Complete game from $SHA. Separate package com.krzych3d.goldrushmobile.preview; does not replace the original app or share its saves. Temporary preview signing key, not an upgrade or production release." \
               --prerelease
           fi
           gh release view "$RELEASE_TAG" --json url,assets

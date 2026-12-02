@@ -17,7 +17,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("apk", type=Path)
     parser.add_argument("--test-signature", action="store_true", help="Local QA only; never use for publishing an update")
+    parser.add_argument("--preview", action="store_true", help="Separate full-game preview package")
     args = parser.parse_args()
+    if args.preview and not args.test_signature:
+        parser.error("Preview requires an explicit test signature")
     sdk = Path(os.environ.get("ANDROID_HOME", os.environ.get("ANDROID_SDK_ROOT", "")))
     tools = sdk / "build-tools/35.0.0"
     def xml(name):
@@ -28,7 +31,8 @@ def main():
     code = re.search(r'^version/code=(\d+)', preset, re.M)[1]
     assert f'versionName(0x0101021c)="{version}"' in manifest
     assert f'versionCode(0x0101021b)={code}\n' in manifest
-    assert 'package="com.krzych3d.goldrushmobile"' in manifest
+    expected_package = "com.krzych3d.goldrushmobile.preview" if args.preview else "com.krzych3d.goldrushmobile"
+    assert f'package="{expected_package}"' in manifest
     assert 'minSdkVersion(0x0101020c)=24\n' in manifest
     assert 'allowBackup(0x01010280)=true' in manifest
     assert 'restoreAnyVersion(0x010102ba)=false' in manifest
@@ -48,6 +52,10 @@ def main():
             assert archive.read("assets/" + script.relative_to(ROOT).as_posix()) == script.read_bytes(), script
         assert archive.read("assets/config/rewarded_ads.cfg") == (ROOT / "config/rewarded_ads.cfg").read_bytes()
         assert "assets/startup.tscn.remap" in paths, "Studio startup scene is absent"
+        packs = sorted((ROOT / "assets/audio/campaign").glob("*.zip"))
+        assert len(packs) == 28, "Expected 14 chapters in both languages"
+        for pack in packs:
+            assert archive.read("assets/" + pack.relative_to(ROOT).as_posix()) == pack.read_bytes(), pack
         for filename, side in [("icon.png", 192), ("icon_foreground.png", 432), ("icon_background.png", 432)]:
             png = archive.read("res/mipmap-xxxhdpi-v4/" + filename)
             assert png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (side, side), "Wrong launcher asset: " + filename
