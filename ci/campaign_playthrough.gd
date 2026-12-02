@@ -27,11 +27,53 @@ func play(chapter: int, policy: String, seed_value: int) -> Dictionary:
 	game.rng.seed = seed_value
 	game.campaign_state.prepare(game)
 	while game.phase != "END" and game.wave <= int(data["waves"]):
-		if policy == "boss_strike":
+		if policy in ["seal_teams", "seal_convoy"]:
+			var seal = game.campaign_state.convergence
+			for r in 3:
+				if seal.needs(r): game.purchase_unit(0, seal.lane_for(r), r, 300)
+			for r in 3:
+				if seal.needs(r):
+					var support: int = r if policy == "seal_teams" else 2 if r == 1 else 1
+					game.purchase_unit(0, seal.lane_for(r), support, 300)
+		elif policy == "boss_strike":
 			var path: int = game.campaign_state.boss_lane(game.wave)
 			game.purchase_trap(0, path, 1, 300)
 			for _n in 2: game.purchase_guard(0, path, 300)
 			for _n in 3: game.purchase_unit(0, path, 2, 300)
+		elif policy in ["vigil_garrison", "vigil_towers"]:
+			var path: int = game.campaign_state.elf.vigil_lane(game.wave)
+			game.purchase_guard(0, path, 380)
+			game.purchase_trap(0, path, 2, 370)
+			if policy == "vigil_garrison":
+				game.purchase_guard(0, path, 350)
+				game.purchase_trap(0, path, 0, 350)
+			else:
+				game.purchase_trap(0, path, 2, 350)
+				game.purchase_trap(0, path, 1, 350)
+		elif policy in ["rune_convoy", "rune_cover"]:
+			# Deduce from plaque truth masks, as the live HUD asks the player to.
+			for path in 3:
+				if not game.campaign_state.elf.rune_accepted(path, game.campaign_state.elf.runes_solved): continue
+				game.purchase_unit(0, path, 2, 330)
+				game.purchase_unit(0, path, 1 if policy == "rune_convoy" else 2, 330)
+				if policy == "rune_cover": game.purchase_guard(0, path, 400)
+				break
+		elif policy in ["wedding_reeds", "wedding_advance"]:
+			for path in [0, 2]:
+				game.purchase_unit(0, path, 2 if policy == "wedding_reeds" else 0, 300)
+				if policy == "wedding_reeds": game.purchase_guard(0, path, 450)
+			if policy == "wedding_advance": game.purchase_training(0, 450)
+		elif policy in ["root_caravan", "root_feint"]:
+			var path: int = 0 if policy == "root_caravan" else game.weakest_lane(1)
+			game.activate_ability(0, 650)
+			for _n in (3 if policy == "root_caravan" else 2): game.purchase_unit(0, path, 1, 300)
+			game.purchase_unit(0, path, 2, 360)
+			if policy == "root_feint": game.purchase_unit(0, (path + 1) % 3, 1, 360)
+		elif policy in ["three_couriers", "three_escorts"]:
+			for path in 3:
+				if game.campaign_state.needs_witness(path):
+					game.purchase_unit(0, path, 0 if policy == "three_couriers" else 2, 300)
+					game.purchase_unit(0, path, 1, 300)
 		elif policy in ["heist_convoy", "heist_rush"]:
 			var path: int = game.campaign_state.artifact_lane(game.wave)
 			for _n in 2:
@@ -70,7 +112,16 @@ func run() -> void:
 		for seed_value in [13, 1701, 971]:
 			var wins := 0
 			var policies: Array = ["save", "rush", "turrets", "guards", "mixed", "adaptive"]
-			if str(Story.MISSIONS[chapter].get("rule", "")) == "boss": policies.append("boss_strike")
+			var data: Dictionary = Story.MISSIONS[chapter]
+			match str(data.get("rule", "")):
+				"elf_vigil": policies.append_array(["vigil_garrison", "vigil_towers", "wait"])
+				"elf_runes": policies.append_array(["rune_convoy", "rune_cover", "wait"])
+				"elf_roots": policies.append_array(["root_caravan", "root_feint", "wait"])
+			if bool(data.get("elf_wedding", false)): policies.append_array(["wedding_reeds", "wedding_advance", "wait"])
+			if str(data.get("id", "")) == "elf_eternity": policies.append("boss_strike")
+			if str(Story.MISSIONS[chapter].get("rule", "")) == "witnesses": policies.append_array(["three_couriers", "three_escorts", "wait"])
+			if str(Story.MISSIONS[chapter].get("rule", "")) == "convergence": policies.append_array(["seal_teams", "seal_convoy"])
+			if str(Story.MISSIONS[chapter].get("rule", "")) == "boss" or bool(Story.MISSIONS[chapter].get("vanishing_roads", false)): policies.append("boss_strike")
 			if str(Story.MISSIONS[chapter].get("rule", "")) == "escort": policies.append_array(["escort_saboteurs", "escort_convoy"])
 			if str(Story.MISSIONS[chapter].get("rule", "")) == "heist": policies.append_array(["heist_convoy", "heist_rush", "wait"])
 			for policy in policies:
@@ -79,7 +130,7 @@ func run() -> void:
 				if result["won"]: wins += 1
 				if policy == "wait" and result["won"]:
 					failed = true
-					push_error("The paid-lockpick objective can be completed by idle free waves")
+					push_error("A paid-raider objective can be completed by idle free waves")
 			print("Chapter %d seed %d: %d/%d strategies succeeded" % [chapter + 1, seed_value, wins, policies.size()])
 			if wins < 2:
 				failed = true

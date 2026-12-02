@@ -32,7 +32,6 @@ func _load_file(path: String) -> bool:
 
 func equipped(race: int, account, wallet = null) -> String:
 	var id: String = selected.get(race, "classic")
-	if race == 3 and id == "classic": id = "black_sun"
 	return id if Skins.available(id, race, account, wallet) else "classic"
 
 func equip(race: int, id: String, account, wallet = null) -> String:

@@ -4,6 +4,8 @@ const Game = preload("res://scripts/game.gd")
 const Skins = preload("res://scripts/unit_skins.gd")
 const Loadout = preload("res://scripts/cosmetic_loadout.gd")
 const Profile = preload("res://scripts/account_progress.gd")
+const Wallet = preload("res://scripts/account_wallet.gd")
+const Ads = preload("res://scripts/rewarded_ads.gd")
 const Story = preload("res://scripts/story_campaign.gd")
 const Preview = preload("res://scripts/menu_preview.gd")
 var failures: Array[String] = []
@@ -23,11 +25,11 @@ func run() -> void:
 	_persistence()
 	_simulation_isolation()
 	await _player_journey()
-	for path in [prefix, prefix + "-account", prefix + "-legacy", prefix + "-bad", prefix + "-ui", prefix + "-ui-account"]:
+	for path in [prefix, prefix + "-account", prefix + "-legacy", prefix + "-bad", prefix + "-ui", prefix + "-ui-account", prefix + "-wallet", prefix + "-wallet-migrate", prefix + "-ui-wallet"]:
 		for suffix in ["", ".bak", ".pending"]:
 			if FileAccess.file_exists(path + suffix):
 				DirAccess.remove_absolute(path + suffix)
-	print("Campaign skins PASSED: 1008 authored cells, locks and atomic saves, campaign overrides, all roles, falls/deposits, PL/EN, portrait/landscape and unchanged simulation" if failures.is_empty() else "Campaign skins FAILED: %d" % failures.size())
+	print("Campaign skins PASSED: 1584 authored cells, locks and atomic saves, campaign overrides, all roles, falls/deposits, PL/EN, portrait/landscape and unchanged simulation" if failures.is_empty() else "Campaign skins FAILED: %d" % failures.size())
 	quit(0 if failures.is_empty() else 1)
 
 func _inventory() -> void:
@@ -41,7 +43,7 @@ func _inventory() -> void:
 		for key in Skins.ROYAL.keys() + Skins.THREADS.keys() + Skins.ELF_BASE.keys() + ["elf_ranger"] + Skins.BLACK_SUN.keys():
 			var path: String = Skins.path(str(skin["id"]), str(key))
 			if not path.is_empty(): paths[path] = true
-	require(paths.size() == 21, "Incomplete authored costume inventory")
+	require(paths.size() == 33, "Incomplete authored costume inventory")
 	var cells := 0
 	for path in paths:
 		var texture: Texture2D = load(path)
@@ -58,24 +60,33 @@ func _inventory() -> void:
 				signatures[hash(tile.get_data())] = true
 				cells += 1
 			require(signatures.size() == 8, "Repeated costume frames")
-	require(cells == 1008 and Skins.tint("restless").a < 1.0 and Skins.spectral("restless"), "Missing spectral presentation or authored cells")
+	require(cells == 1584 and Skins.tint("restless").a < 1.0 and Skins.spectral("restless"), "Missing spectral presentation or authored cells")
 
 func _persistence() -> void:
 	var profile = Profile.new(prefix + "-account")
 	var loadout = Loadout.new(prefix)
 	require(loadout.equipped(0, profile) == "classic" and loadout.equipped(1, profile) == "classic", "Legacy accounts do not start with original costumes")
 	require(loadout.equip(0, "restless", profile) == "locked" and loadout.equip(1, "royal_oath", profile) == "locked" and loadout.equip(0, "missing", profile) == "locked", "Unknown, wrong-race or locked costumes can be equipped")
-	require(loadout.equip(0, "royal_oath", profile) == "saved", "Starting royal costume cannot be equipped")
+	var wallet = Wallet.new(prefix + "-wallet")
+	wallet.balance = 180
+	require(wallet.migrate_inventory(profile) and not wallet.owns("royal_oath"), "A fresh player received a paid skin")
+	require(wallet.buy_skin("royal_oath", profile) == "saved" and wallet.balance == 0, "Standard shard purchase did not debit its listed cost")
+	require(loadout.equip(0, "royal_oath", profile, wallet) == "saved", "Purchased royal costume cannot be equipped")
 	loadout = Loadout.new(prefix)
-	require(loadout.equipped(0, profile) == "royal_oath" and profile.total_xp == 0 and profile.campaign_completed.is_empty(), "Cosmetic save changes account progress or fails to persist")
+	require(loadout.equipped(0, profile, wallet) == "royal_oath" and profile.total_xp == 0 and profile.campaign_completed.is_empty(), "Cosmetic save changes account progress or fails to persist")
 	profile.claim_campaign("dwarf_bells", 3, 60)
-	require(Skins.available("restless", 0, Profile.new(prefix + "-account")), "A real persisted mission victory does not unlock its skin")
-	require(loadout.equip(0, "restless", profile) == "saved", "Unlocked ancestor cannot be equipped")
+	require(not Skins.available("restless", 0, profile, wallet), "An early win still gives the full-book reward")
+	var old_wallet = Wallet.new(prefix + "-wallet-migrate")
+	old_wallet.balance = 25
+	require(old_wallet.migrate_inventory(profile) and old_wallet.balance == 25 and Wallet.new(prefix + "-wallet-migrate").owns("restless"), "Migration lost an old unlock or debited shards")
+	profile.claim_campaign("dwarf_oath", 5, 120)
+	require(Skins.available("restless", 0, Profile.new(prefix + "-account"), wallet), "A saved campaign completion does not unlock its skin")
+	require(loadout.equip(0, "restless", profile, wallet) == "saved", "Unlocked ancestor cannot be equipped")
 	var file := FileAccess.open(prefix, FileAccess.WRITE)
 	file.store_string("broken primary")
 	file.close()
 	loadout = Loadout.new(prefix)
-	require(not loadout.load_failed and loadout.equipped(0, profile) == "royal_oath", "Damaged primary does not recover the last valid backup")
+	require(not loadout.load_failed and loadout.equipped(0, profile, wallet) == "royal_oath", "Damaged primary does not recover the last valid backup")
 	require(loadout.equip(0, "restless", profile) == "saved" and Loadout.new(prefix).equipped(0, profile) == "restless", "Recovered save cannot be written without corrupting the backup")
 	var config := ConfigFile.new()
 	config.set_value("wardrobe", "version", 1)
@@ -86,7 +97,21 @@ func _persistence() -> void:
 	profile.total_xp = Profile.xp_for_level(10)
 	var legacy_void = Loadout.new(prefix + "-legacy")
 	legacy_void.selected[3] = "classic"
-	require(legacy_void.equipped(3, profile) == "black_sun" and Skins.valid_for("classic", 3), "Existing Voidborn loadouts do not migrate to the new base costumes")
+	require(legacy_void.equipped(3, profile) == "classic" and Skins.valid_for("classic", 3), "An unselected Voidborn army does not use portrait regalia")
+	wallet.balance = 1000
+	require(wallet.buy_skin("black_sun", profile) == "saved" and legacy_void.equip(3, "black_sun", profile, wallet) == "saved" and Loadout.new(prefix + "-legacy").equipped(3, profile, wallet) == "black_sun", "An explicitly selected bronze costume was lost")
+	require(Skins.for_race(3).size() == 5, "Voidborn should expose five distinct army looks")
+	for role_key in Skins.BLACK_SUN:
+		var looks := {}
+		for look in Skins.for_race(3):
+			looks[Skins.path(look["id"], role_key)] = true
+		require(looks.size() == 5 and not looks.has(""), "Voidborn look or role aliases an unrelated atlas")
+	require(Skins.reward_for("void_three_witnesses").is_empty() and not Skins.available("namescribe", 3, profile, wallet), "The III gate still gives a second free Voidborn costume")
+	require(Skins.reward_for("void_last_shore") == "eclipse_witness", "The Voidborn campaign lacks a completion reward")
+	require(not Skins.available("eclipse_witness", 3, profile, wallet), "Campaign reward precedes the final chapter")
+	profile.campaign_completed.append("void_last_shore")
+	require(Skins.available("eclipse_witness", 3, profile, wallet), "The last gate does not unlock its army look")
+	require(wallet.buy_skin("namescribe", profile) == "saved" and wallet.buy_skin("forgotten", profile) == "saved", "Shard-purchased Voidborn gear is locked")
 	var elf_roles := {}
 	var resolver = Game.new()
 	for role in 4:
@@ -95,14 +120,34 @@ func _persistence() -> void:
 	require(elf_roles.size() == 4, "Elven carrier, scout, saboteur and defender still share a character model")
 	for key in Skins.BLACK_SUN:
 		require(Skins.path("black_sun", key) != Skins.path("forgotten", key), "Voidborn styles share a recoloured animation sheet")
-	require(loadout.equipped(2, profile) == "moonwake" and Skins.available("black_sun", 3, profile) and not Skins.available("forgotten", 3, profile), "Level and campaign requirements are not enforced together")
+	require(loadout.equipped(2, profile) == "classic" and Skins.available("black_sun", 3, profile, wallet), "Race lock or wallet is ignored")
+	# Exercise the exact battle/card route, not only the atlas map.
+	var vv = Game.new()
+	var service = Ads.new()
+	service.wallet = wallet
+	vv.reward_ads = service
+	vv.account = profile
+	vv.wardrobe = legacy_void
+	vv.selected_race = 3
+	profile.campaign_completed.append("dwarf_oath")
+	for look in Skins.for_race(3):
+		var id: String = look["id"]
+		vv.wardrobe.selected[3] = id
+		for r in 4:
+			var k: int = mini(r, 2)
+			var appearance: Dictionary = vv._actor_appearance({"side": 0, "kind": k}, r == 3)
+			var card: AtlasTexture = vv._unit_card_texture(3, k, r == 3)
+			var expected_path: String = Skins.path(id, appearance["key"])
+			require(appearance["skin"] == id and card.atlas.resource_path == expected_path and card.atlas == vv._skin_atlas(appearance["key"], id), "Voidborn purchase card and battle use different gear")
+	vv.free()
+	service.free()
 	var denied = Loadout.new("user://missing-skins-directory/wardrobe.cfg")
-	require(denied.equip(0, "royal_oath", profile) == "save_failed" and denied.selected.is_empty(), "Failed wardrobe write is not rolled back")
+	require(denied.equip(0, "royal_oath", profile, wallet) == "save_failed" and denied.selected.is_empty(), "Failed wardrobe write is not rolled back")
 	file = FileAccess.open(prefix + "-bad", FileAccess.WRITE)
 	file.store_string("unreadable wardrobe")
 	file.close()
 	denied = Loadout.new(prefix + "-bad")
-	require(denied.load_failed and denied.equip(0, "royal_oath", profile) == "save_failed" and FileAccess.get_file_as_string(prefix + "-bad") == "unreadable wardrobe", "Unreadable saves are silently overwritten")
+	require(denied.load_failed and denied.equip(0, "royal_oath", profile, wallet) == "save_failed" and FileAccess.get_file_as_string(prefix + "-bad") == "unreadable wardrobe", "Unreadable saves are silently overwritten")
 
 func _simulation_isolation() -> void:
 	var snapshots: Array = []
@@ -140,6 +185,11 @@ func _player_journey() -> void:
 	game = load("res://main.tscn").instantiate()
 	game.account = Profile.new(prefix + "-ui-account")
 	game.wardrobe = Loadout.new(prefix + "-ui")
+	var service = Ads.new()
+	service.wallet = Wallet.new(prefix + "-ui-wallet")
+	service.wallet.balance = 180
+	game.add_child(service)
+	game.reward_ads = service
 	game.presentation.language = "pl"
 	root.add_child(game)
 	for child in game.get_children():
@@ -151,10 +201,10 @@ func _player_journey() -> void:
 	require(is_instance_valid(game.wardrobe_overlay) and not game.main_menu_overlay.visible, "Costume action does not open an isolated wardrobe")
 	var panel = game.wardrobe_overlay
 	panel.find_child("Skin_restless", true, false).pressed.emit()
-	require(panel.preview.skin == "restless" and panel.equip_button.disabled and panel.requirement.text.contains("Dzwony"), "Locked costume cannot be inspected or its reward is unexplained")
+	require(panel.preview.skin == "restless" and panel.equip_button.disabled and panel.requirement.text.contains("Ostatnia przysięga"), "Locked costume cannot be inspected or its reward is unexplained")
 	panel.find_child("Skin_royal_oath", true, false).pressed.emit()
 	panel.equip_button.pressed.emit()
-	require(game.wardrobe.equipped(0, game.account) == "royal_oath" and Loadout.new(prefix + "-ui").equipped(0, game.account) == "royal_oath", "Equip action does not persist the selected costume")
+	require(game.wardrobe.equipped(0, game.account, game._wallet()) == "royal_oath" and Loadout.new(prefix + "-ui").equipped(0, game.account, game._wallet()) == "royal_oath" and game._wallet().balance == 0, "Equip action does not persist the selected costume")
 	for dimensions in [Vector2i(540, 960), Vector2i(720, 1440), Vector2i(1280, 720)]:
 		root.size = dimensions
 		game.size = Vector2(dimensions)
@@ -219,7 +269,16 @@ func _player_journey() -> void:
 	game.account_battle_seconds = 60
 	game._finish_campaign(true)
 	await _settle()
-	require(Skins.available("restless", 0, Profile.new(prefix + "-ui-account")) and "NEW COSTUME:" in "\n".join(game.campaign_overlay.pages_text), "First victory does not unlock and announce the actual cosmetic reward")
+	require(not Skins.available("restless", 0, Profile.new(prefix + "-ui-account")) and not "NEW COSTUME:" in "\n".join(game.campaign_overlay.pages_text), "Opening victory should not unlock or announce the entire campaign's cosmetic")
+	game._close_campaign_overlay()
+	game.phase = "PREP"
+	game.campaign_index = 6
+	game.campaign_state = game.CampaignRuntime.new(6, Story.MISSIONS[6], {})
+	game._finish_campaign(true)
+	await _settle()
+	game._choose_campaign_ending("release")
+	await _settle()
+	require(Skins.available("restless", 0, Profile.new(prefix + "-ui-account")) and "NEW COSTUME:" in "\n".join(game.campaign_overlay.pages_text), "Final victory does not unlock and announce the actual cosmetic reward")
 	var xp: int = game.account.total_xp
 	game._close_campaign_overlay()
 	game.phase = "PREP"

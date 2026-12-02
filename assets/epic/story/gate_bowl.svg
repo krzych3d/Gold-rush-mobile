@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="92" viewBox="0 0 92 92">
+  <defs>
+    <linearGradient id="clay" x2="0.85" y2="1"><stop stop-color="#f8c779"/><stop offset=".43" stop-color="#cb7951"/><stop offset=".8" stop-color="#814835"/><stop offset="1" stop-color="#4f302d"/></linearGradient>
+    <linearGradient id="inside" x2=".15" y2="1"><stop stop-color="#5a332f"/><stop offset="1" stop-color="#ae6447"/></linearGradient>
+  </defs>
+  <path d="M7 34Q7 49 15 58Q23 70 33 72L34 76Q45 80 58 76L59 72Q77 68 84 47L86 34" fill="url(#clay)" stroke="#261d27" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M8 35C8 18 84 17 85 34C86 50 9 51 8 35Z" fill="url(#inside)" stroke="#2b2228" stroke-width="4"/>
+  <path d="M12 32C24 21 66 21 80 30" fill="none" stroke="#f4cd8a" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M12 38Q46 51 82 37" fill="none" stroke="#ffd99c" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M29 52l3 5m2-4 3 6m2-5 3 6m2-5 3 5" fill="none" stroke="#905641" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M67 42l-6 7 3 5-7 6 2 4-6 8" fill="none" stroke="#352a2a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M33 72q14 4 25 0" fill="none" stroke="#f1bc72" stroke-width="2"/>
+</svg>

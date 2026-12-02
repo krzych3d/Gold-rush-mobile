@@ -2,6 +2,7 @@ extends SceneTree
 ## Player journeys and live data, including small screens and reduced-motion mode.
 const Catalog = preload("res://scripts/game_catalog.gd")
 var game
+const PRESENTATION := "user://qa-smoke-lobby-presentation.cfg"
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -12,9 +13,22 @@ func _require(value: bool, reason: String) -> bool:
 		quit(1)
 	return value
 
+func _tap(control: Control) -> void:
+	var point: Vector2 = control.get_global_rect().get_center()
+	for down in [true, false]:
+		var input := InputEventMouseButton.new()
+		input.button_index = MOUSE_BUTTON_LEFT
+		input.position = point
+		input.pressed = down
+		root.push_input(input, true)
+	await process_frame
+	await process_frame
+
+
 func _run() -> void:
 	root.size = Vector2i(720, 1280)
 	game = load("res://main.tscn").instantiate()
+	game.presentation = game.MobileSettings.new(PRESENTATION)
 	game.presentation.language = "pl"
 	# This artwork/navigation fixture deliberately covers every unlocked faction.
 	game.account = game.AccountProgress.new("user://qa-smoke_lobby_codex-account.cfg")
@@ -25,24 +39,39 @@ func _run() -> void:
 		return
 	await process_frame
 	var start: Button = game.main_menu_overlay.find_child("StartGame", true, false)
-	if not _require(start.text == "ROZPOCZNIJ GRĘ", "Missing Polish primary start action"):
+	if not _require(start.text == "SZYBKA GRA", "Missing Polish quick-play action"):
 		return
-	# Check the six real destinations, including campaign and costume collection.
+	# Three visible player routes and one disclosure. Open secondary routes by
+	# pointer position, not by signalling a control hidden behind the menu.
 	var home = game.main_menu_overlay
-	if not _require(home.footer.find_children("*", "Button", true, false).size() == 6, "Home must expose exactly six gameplay/navigation actions"):
+	var more := home.find_child("OpenMore", true, false) as Button
+	if not _require(home.footer.find_children("*", "Button", true, false).size() == 4 and more.text == "Więcej", "Home still crowds the primary routes"):
 		return
-	for action in ["StartGame", "OpenCampaign", "OpenTutorial", "OpenCodex", "OpenSettings", "OpenWardrobe"]:
+	for action in ["StartGame", "OpenCampaign", "OpenTutorial", "OpenMore"]:
 		var button := home.find_child(action, true, false) as Button
-		if not _require(is_instance_valid(button) and not button.disabled, "Home action missing or disabled: " + action):
+		if not _require(is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled, "Primary home action missing or disabled: " + action):
 			return
+	for action in ["OpenCodex", "OpenSettings", "OpenWardrobe"]:
+		var button := home.find_child(action, true, false) as Button
+		if not _require(is_instance_valid(button) and not button.is_visible_in_tree(), "Extra action missing or unexpectedly visible: " + action):
+			return
+	await _tap(more)
+	if not _require(home.home_more_panel.is_visible_in_tree() and not start.is_visible_in_tree(), "Tapping More did not replace the primary dock"):
+		return
+	await _tap(home.find_child("CloseMore", true, false))
+	if not _require(start.is_visible_in_tree() and not home.home_more_panel.is_visible_in_tree(), "More cannot be dismissed with its Back action"):
+		return
+	await _tap(more)
+	game._navigate_back()
+	if not _require(start.is_visible_in_tree() and not home.home_more_panel.is_visible_in_tree(), "Hardware Back did not close the secondary menu"):
+		return
 	var campaign_button := home.find_child("OpenCampaign", true, false) as Button
 	if not _require(campaign_button.text == "KAMPANIA", "Missing Polish campaign action"):
 		return
 	# Opening the campaign must not start a match or consume gold.
 	game.account.campaign_completed.clear()
 	var starting_gold: Array = game.gold.duplicate()
-	campaign_button.pressed.emit()
-	await process_frame
+	await _tap(campaign_button)
 	if not _require(is_instance_valid(game.campaign_overlay) and not home.visible and game.phase == "SELECT" and game.gold == starting_gold, "Campaign must open a separate chronicle without changing battle state"):
 		return
 	var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
@@ -66,17 +95,25 @@ func _run() -> void:
 		return
 	if not _require(start.get_theme_stylebox("normal") is StyleBoxTexture, "Play action lost its illustrated metal skin"):
 		return
-	for dimensions in [Vector2i(540, 960), Vector2i(720, 1280), Vector2i(720, 1560), Vector2i(1080, 1920)]:
+	for dimensions in [Vector2i(540, 960), Vector2i(720, 1280), Vector2i(720, 1560), Vector2i(1080, 1920), Vector2i(960, 540), Vector2i(1280, 720)]:
 		root.size = dimensions
 		game.size = Vector2(dimensions)
 		await process_frame
 		await process_frame
+		var viewport := Rect2(Vector2.ZERO, Vector2(dimensions))
+		var lower_band := float(dimensions.y) * (0.72 if dimensions.x < dimensions.y else 0.53)
 		var bounds: Rect2 = start.get_global_rect()
-		if not _require(bounds.end.y <= dimensions.y and bounds.position.y > dimensions.y * 0.72 and bounds.end.x <= dimensions.x and bounds.size.y >= 80, "Home actions overflow or cover character faces at " + str(dimensions)):
+		if not _require(viewport.encloses(bounds) and bounds.position.y > lower_band and bounds.size.y >= 80, "Home actions overflow or cover character faces at " + str(dimensions)):
 			return
 		var story_bounds: Rect2 = campaign_button.get_global_rect()
-		if not _require(story_bounds.end.y <= dimensions.y and story_bounds.position.y > dimensions.y * 0.72 and story_bounds.end.x <= dimensions.x and story_bounds.size.y >= 80 and not story_bounds.intersects(bounds), "Campaign button overlaps or overflows at " + str(dimensions)):
+		if not _require(viewport.encloses(story_bounds) and story_bounds.position.y > lower_band and story_bounds.size.y >= 80 and not story_bounds.intersects(bounds), "Campaign button overlaps or overflows at " + str(dimensions)):
 			return
+		await _tap(more)
+		for action in ["CloseMore", "OpenCodex", "OpenWardrobe", "OpenSettings"]:
+			var extra := home.find_child(action, true, false) as Button
+			if not _require(extra.is_visible_in_tree() and viewport.encloses(extra.get_global_rect()) and extra.size.y >= 48, "Secondary menu overflows or has small targets at %s: %s %s" % [dimensions, action, extra.get_global_rect()]):
+				return
+		await _tap(home.find_child("CloseMore", true, false))
 	root.size = Vector2i(720, 1280)
 	game.size = Vector2(720, 1280)
 	# All reference stats must agree with actual units, including boosts/abilities.
@@ -104,8 +141,8 @@ func _run() -> void:
 	game.ability_used = false
 	game.raid_boost = 0
 	var before_gold: Array = game.gold.duplicate()
-	game.main_menu_overlay.find_child("OpenCodex", true, false).pressed.emit()
-	await process_frame
+	await _tap(more)
+	await _tap(home.find_child("OpenCodex", true, false))
 	var codex = game.codex_overlay
 	if not _require(codex != null and not game.main_menu_overlay.visible, "Guide must hide underlying animated lobby"):
 		return
@@ -177,14 +214,31 @@ func _run() -> void:
 	game._navigate_back()
 	if not _require(game.codex_overlay == null and game.main_menu_overlay.visible, "Back did not restore home"):
 		return
-	game._show_settings()
-	if not _require(game.settings_overlay.find_child("QualityMode", true, false) != null, "Missing mobile quality controls"):
+	await process_frame
+	await process_frame
+	if not _require(home.home_more_panel.is_visible_in_tree(), "Returning from the guide loses the secondary menu position"):
+		return
+	await _tap(home.find_child("OpenWardrobe", true, false))
+	if not _require(is_instance_valid(game.wardrobe_overlay) and not home.visible, "The costume collection cannot be opened from More"):
+		return
+	game._navigate_back()
+	await process_frame
+	await _tap(home.find_child("OpenSettings", true, false))
+	if not _require(is_instance_valid(game.settings_overlay) and game.settings_overlay.find_child("QualityMode", true, false) != null, "Missing mobile quality controls from More"):
 		return
 	game.presentation.reduced_motion = true
 	game._apply_presentation()
 	game._close_settings()
-	game.main_menu_overlay.find_child("StartGame", true, false).pressed.emit()
 	await process_frame
+	var en := home.find_child("LanguageEN", true, false) as Button
+	await _tap(en)
+	if not _require(home.home_more_panel.visible and (home.find_child("OpenSettings", true, false) as Button).text == "Settings", "Changing language does not preserve and translate More"):
+		return
+	await _tap(home.find_child("CloseMore", true, false))
+	var start_en := home.find_child("StartGame", true, false) as Button
+	if not _require(start_en.text == "QUICK PLAY" and (home.find_child("OpenTutorial", true, false) as Button).text == "Tutorial", "English home actions not translated"):
+		return
+	await _tap(start_en)
 	if not _require(game.selection_layer != null and game.phase == "SELECT", "Start must open selection before battle"):
 		return
 	for race in 4:
@@ -241,7 +295,8 @@ func _run() -> void:
 	await process_frame
 	if not await _check_campaign_maps():
 		return
-	print("Lobby and codex PASSED: 21 entries, 4 races × 4 roles, shared stats, search, navigation, 4 portrait sizes, simplified cinematic home, mobile profiles")
+	DirAccess.remove_absolute(PRESENTATION)
+	print("Lobby and codex PASSED: 21 entries, 4 races × 4 roles, shared stats, search, navigation, 6 screen sizes, cinematic home and tap-tested More, mobile profiles")
 	quit(0)
 
 

@@ -18,8 +18,22 @@ const ASSETS := [
 	"res://assets/epic/world/campaign_market.jpg",
 	"res://assets/epic/world/battlefield_goblins.png",
 	"res://assets/epic/world/campaign_fate_loom.jpg",
+	"res://assets/epic/world/campaign_vargheim.jpg",
+	"res://assets/epic/story/funeral_city.jpg",
+	"res://assets/epic/world/battlefield_void.png",
+	"res://assets/epic/world/campaign_mint.jpg",
+	"res://assets/epic/world/campaign_breathing_mountain.jpg",
+	"res://assets/epic/story/throne.jpg",
+	"res://assets/epic/world/battlefield_void.png",
+	"res://assets/epic/world/battlefield_elves.png",
+	"res://assets/epic/world/campaign_vargheim.jpg",
+	"res://assets/epic/world/battlefield_elves.png",
+	"res://assets/epic/world/battlefield_elves.png",
+	"res://assets/epic/world/battlefield_clean.jpg",
+	"res://assets/epic/world/battlefield_elves.png",
+	"res://assets/epic/world/battlefield_elves.png",
 ]
-const LAYOUTS := [0, 1, 2, 5, 0, 3, 1, 3, 4, 6, 7, 6, 8, 9]
+const LAYOUTS := [0, 1, 2, 5, 0, 3, 1, 3, 4, 6, 7, 6, 8, 9, 0, 4, 10, 2, 1, 3, 10, 11, 0, 11, 11, 12, 11, 11]
 const X_START := 0.105
 const X_END := 0.905
 # Seven equally spaced horizontal stations. Feet, not sprite centers, follow
@@ -75,6 +89,21 @@ const ROAD_Y := [
 		[0.440, 0.434, 0.431, 0.433, 0.429, 0.431, 0.438],
 		[0.592, 0.587, 0.587, 0.587, 0.587, 0.587, 0.590],
 		[0.766, 0.762, 0.767, 0.766, 0.766, 0.763, 0.761]
+	],
+	[ # The three bridges across the vertical rift in battlefield_void.png.
+		[0.361, 0.333, 0.325, 0.324, 0.328, 0.333, 0.362],
+		[0.512, 0.513, 0.519, 0.520, 0.519, 0.513, 0.512],
+		[0.672, 0.716, 0.739, 0.738, 0.739, 0.716, 0.672]
+	],
+	[ # White Grove: stone bridge crowns, with separate ritual roads.
+		[0.358, 0.310, 0.308, 0.292, 0.308, 0.309, 0.352],
+		[0.526, 0.524, 0.524, 0.496, 0.523, 0.524, 0.527],
+		[0.696, 0.749, 0.750, 0.720, 0.748, 0.749, 0.689]
+	],
+	[ # Yellow Field: the golden causeway from the original valley board.
+		[0.409, 0.357, 0.346, 0.305, 0.346, 0.353, 0.425],
+		[0.580, 0.574, 0.572, 0.525, 0.575, 0.576, 0.564],
+		[0.694, 0.784, 0.790, 0.766, 0.788, 0.790, 0.674]
 	]
 ]
 
