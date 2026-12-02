@@ -117,7 +117,7 @@ func _wallet() -> void:
 	require(wallet.balance == 0 and wallet.owns("royal_ash") and wallet.buy_skin("royal_ash", account) == "already_owned", "Restart/double tap loses purchase or charges twice")
 	var loadout = Loadout.new(file_path("loadout"))
 	require(loadout.equip(0, "royal_ash", account) == "locked" and loadout.equip(0, "royal_ash", account, wallet) == "saved", "Paid costume bypasses ownership or cannot be equipped")
-	require(Skins.available("royal_oath", 0, account) and not Skins.available("restless", 0, account, wallet) and wallet.buy_skin("restless", account) == "locked", "Wallet changed existing free/mission unlocks")
+	require(Skins.available("classic", 0, account) and not Skins.available("royal_oath", 0, account, wallet) and not Skins.available("restless", 0, account, wallet) and wallet.buy_skin("restless", account) == "locked", "Default, shard purchase and book reward paths overlap")
 	var rejected = RejectWallet.new(file_path("rejected"))
 	rejected.balance = 400
 	require(rejected.buy_skin("royal_ash", account) == "save_failed" and rejected.balance == 400 and not rejected.owns("royal_ash"), "Failed purchase charges or unlocks an item")

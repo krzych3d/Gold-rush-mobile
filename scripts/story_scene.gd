@@ -10,12 +10,18 @@ var background: TextureRect
 var portraits: Dictionary = {}
 var speaker_tween: Tween
 
+func _portrait_path(key: String) -> String:
+	match key:
+		"ka_zareth": return "res://assets/ui/lobby/hero_voidborn.jpg"
+		"aelirya": return "res://assets/ui/lobby/hero_elves.jpg"
+	return "res://assets/epic/story/%s.jpg" % key
+
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background = _art(battlefield)
 	background.modulate = Color(0.65, 0.72, 0.82)
-	portrait = _art(load("res://assets/epic/story/%s.jpg" % portrait_name))
+	portrait = _art(load(_portrait_path(portrait_name)))
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	resized.connect(_layout)
 	_layout()
@@ -48,7 +54,7 @@ func show_speaker(name: String) -> void:
 	if name.is_empty():
 		return # Anonymous voices and kings do not borrow a companion's face.
 	if not portraits.has(name):
-		portraits[name] = load("res://assets/epic/story/%s.jpg" % name)
+		portraits[name] = load(_portrait_path(name))
 	portrait.texture = portraits[name]
 	portrait.modulate.a = 1.0
 	if not reduced_motion and not battery:

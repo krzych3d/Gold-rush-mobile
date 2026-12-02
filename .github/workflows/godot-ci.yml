@@ -41,6 +41,10 @@ jobs:
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script" import.log; then exit 1; fi
           ./godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Invalid access" smoke.log; then exit 1; fi
+      - name: Confirm committed voices match the full dialogue plan
+        run: |
+          ./godot --headless --path . --script res://ci/collect_campaign_voices.gd -- "$RUNNER_TEMP/campaign-pages.json"
+          python3 ci/campaign_voice_stamp.py "$RUNNER_TEMP/campaign-pages.json" assets/audio/campaign
       # The cold-launch scene is separate from main.tscn so replays stay direct.
       - name: Test studio startup, skip, author credit and phone layouts
         shell: bash
@@ -158,6 +162,18 @@ jobs:
           ./godot --headless --path . --script res://ci/smoke_skins.gd 2>&1 | tee skins.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" skins.log; then exit 1; fi
           grep -q "Campaign skins PASSED" skins.log
+          ./godot --headless --path . --script res://ci/smoke_wardrobe_parity.gd 2>&1 | tee wardrobe-parity.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" wardrobe-parity.log; then exit 1; fi
+          grep -q "Wardrobe parity PASSED" wardrobe-parity.log
+          ./godot --headless --path . --script res://ci/smoke_voidborn_campaign.gd 2>&1 | tee voidborn-story.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" voidborn-story.log; then exit 1; fi
+          grep -q "Voidborn campaign PASSED" voidborn-story.log
+          ./godot --headless --path . --script res://ci/smoke_elf_campaign.gd 2>&1 | tee elf-story.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" elf-story.log; then exit 1; fi
+          grep -q "Elf campaign PASSED" elf-story.log
+          ./godot --headless --path . --script res://ci/smoke_convergence.gd 2>&1 | tee finale-story.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" finale-story.log; then exit 1; fi
+          grep -q "Convergence finale PASSED" finale-story.log
       - name: Test campaign state, mobile story UI and actual playthroughs
         shell: bash
         run: |

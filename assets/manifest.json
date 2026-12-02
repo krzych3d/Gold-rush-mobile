@@ -290,6 +290,42 @@
         768
       ]
     },
+    "assets/epic/skins/eclipse_witness_collector.png": {
+      "bytes": 1006383,
+      "git_blob_sha1": "96156d077dd5446bdb9c06d0aba7c518734e7ff8",
+      "sha256": "b26fc9dffae90b8455553b7768a5e78c54cc5d33e5ee472af0359762f7aeed9f",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/eclipse_witness_sentinel.png": {
+      "bytes": 1040844,
+      "git_blob_sha1": "e6a18ee68b27d822afedd2d8d9619ae992469e62",
+      "sha256": "5e84233078835119b89845c21a1d9200f09e3c41f28b29ceaf1b04c89eb3bcc4",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/eclipse_witness_stalker.png": {
+      "bytes": 606449,
+      "git_blob_sha1": "a819757fa15bf610d9c8b00c11aa2ebc0afc5ce9",
+      "sha256": "8e21535a2262ecbe9bb7c5f68a745d5514c0e0ce2099bf366051c5bf06c84401",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/eclipse_witness_weaver.png": {
+      "bytes": 925286,
+      "git_blob_sha1": "848e5d37a3072d97e3156352c7ea1fe468443e2c",
+      "sha256": "50adadd89715ed57ada5d7801d7984a88dd1f635be20bc3bb7229aa2f43687c5",
+      "size": [
+        1024,
+        768
+      ]
+    },
     "assets/epic/skins/forgotten_collector.png": {
       "bytes": 2084091,
       "git_blob_sha1": "24d30f13da58e6574e306109c3220c30f8c6136d",
@@ -357,6 +393,78 @@
       "bytes": 1875769,
       "git_blob_sha1": "636e5c366775dc818bb1d4311a4d5f03bae15b62",
       "sha256": "e8f9fb71e346cfdf1f9fc1a84c03f7e52b4f075933b2fe085f8805d8ddb56550",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/namescribe_collector.png": {
+      "bytes": 926887,
+      "git_blob_sha1": "203afe99980f67759da561f2b1b2460e3a2f6ddb",
+      "sha256": "314739e5a998acc6e904af8a53ebf1b1dc55c53e27ca990d765d372d59b4f718",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/namescribe_sentinel.png": {
+      "bytes": 983489,
+      "git_blob_sha1": "aa540ba5d3762a7ee6f309cb3d64a6650b6e7009",
+      "sha256": "e91a15ba4d5bac86fbdd937f613c66b1c1aed02384bce5ca712ab2b362bdb4a1",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/namescribe_stalker.png": {
+      "bytes": 619445,
+      "git_blob_sha1": "8634d3cd454c6c77a6f6ecc79624685879021b7e",
+      "sha256": "8caea9eb59561e4ba49c9cc0478f4b27d54f4de23e0f808df08611dc37e15c6d",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/namescribe_weaver.png": {
+      "bytes": 750215,
+      "git_blob_sha1": "5f5f8ea3116e7e46e8fad7e1cbe5eac64c76ce87",
+      "sha256": "7045505664927a3e41a2cc11d8aca8ebddc0a219edd734a26173829eaa20de3c",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/regalia_collector.png": {
+      "bytes": 967084,
+      "git_blob_sha1": "9e540a6c4c9cb314ee262f680f4370bfbc54e836",
+      "sha256": "aa936cd6782d5431c40e3f655c21000015233e27132a8ca1d414ae832ffbd669",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/regalia_sentinel.png": {
+      "bytes": 939382,
+      "git_blob_sha1": "8c782a63a37d39c5f796c6b91df5db706bb5ece3",
+      "sha256": "09c803bd16a91d84339e032fcbf37fd1f2aebbde26588648019d7994cf930531",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/regalia_stalker.png": {
+      "bytes": 613132,
+      "git_blob_sha1": "51f6bc3eda8de80fd297ba6dc29fa66116aa9eaa",
+      "sha256": "201b5a11a484e164fd607839cd6b8994a458bc86fdb035f713a662112047d93f",
+      "size": [
+        1024,
+        768
+      ]
+    },
+    "assets/epic/skins/regalia_weaver.png": {
+      "bytes": 1057963,
+      "git_blob_sha1": "f0a561019c077def2ee054b0fcb82fc937de50ba",
+      "sha256": "03b1dfbbb81e77bb9b5676113ea633b61a02f5210b86302210970b08608738fb",
       "size": [
         1024,
         768
@@ -477,6 +585,16 @@
       "bytes": 628827,
       "git_blob_sha1": "0c35696b6827cfd5758ac804b9fdf40df16282eb",
       "sha256": "542dfce4b7f1716c13c6aa6ce4ec024a51dd33c301732b3fdb899cbb09c587cd"
+    },
+    "assets/epic/story/gate_bowl.svg": {
+      "bytes": 1273,
+      "git_blob_sha1": "67d6033d1df2a9441ce4e873b7d74743041a4e33",
+      "sha256": "c4bf1c8ac7070ce5c2b9c99ac172d7f021177ccf2a0379ff1e824f2ca4c2f11d"
+    },
+    "assets/epic/story/gate_print.svg": {
+      "bytes": 829,
+      "git_blob_sha1": "ef52dba52532d157bbc07c6c50d7ccf30c2efb67",
+      "sha256": "dfba4532f9707781644f447e66a1f9bea48ab01365b04c3322b7999b2f6a670a"
     },
     "assets/epic/story/memory_stone.png": {
       "bytes": 55610,

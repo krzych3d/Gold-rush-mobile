@@ -47,6 +47,13 @@ def main():
         for script in (ROOT / "scripts").rglob("*.gd"):
             assert archive.read("assets/" + script.relative_to(ROOT).as_posix()) == script.read_bytes(), script
         assert archive.read("assets/config/rewarded_ads.cfg") == (ROOT / "config/rewarded_ads.cfg").read_bytes()
+        voice_packs = sorted((ROOT / "assets/audio/campaign").glob("*.zip"))
+        assert voice_packs, "No campaign voices prepared for export"
+        expected_voice_paths = {"assets/" + pack.relative_to(ROOT).as_posix() for pack in voice_packs}
+        packaged_voice_paths = {path for path in paths if path.startswith("assets/assets/audio/campaign/") and path.endswith(".zip")}
+        assert packaged_voice_paths == expected_voice_paths, "Campaign voice inventory does not match the prepared packs"
+        for pack in voice_packs:
+            assert archive.read("assets/" + pack.relative_to(ROOT).as_posix()) == pack.read_bytes(), pack
         assert "assets/startup.tscn.remap" in paths, "Studio startup scene is absent"
         for filename, side in [("icon.png", 192), ("icon_foreground.png", 432), ("icon_background.png", 432)]:
             png = archive.read("res/mipmap-xxxhdpi-v4/" + filename)

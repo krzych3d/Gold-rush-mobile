@@ -10,10 +10,11 @@ from pathlib import Path
 import re
 import unicodedata
 import subprocess
+import tempfile
 import zipfile
 
 VOICE_REVISION = "7d1912925c997866f80a3948d2122926c87a6058"
-RENDER_REVISION = "expressive-v2"
+RENDER_REVISION = "temperament-v3"
 SAMPLE_RATE = 22050
 POLISH_LOW = "pl_PL-darkman-medium"
 POLISH_HIGH = "pl_PL-gosia-medium"
@@ -42,6 +43,13 @@ CAST = {
         "Guard": Voice(POLISH_LOW, semitones=-1.1, length=0.94),
         "Stranger": Voice(POLISH_HIGH, semitones=-3.0, length=1.10),
         "Echo": Voice(POLISH_LOW, semitones=-3.6, length=1.13),
+        "Ka'Zareth": Voice(POLISH_LOW, semitones=-2.2, length=1.16),
+        "Nema": Voice(POLISH_HIGH, semitones=-2.9, length=1.03),
+        "Aelirya": Voice(POLISH_HIGH, semitones=-0.1, length=0.98),
+        "Mila": Voice(POLISH_HIGH, semitones=1.6, length=0.88),
+        "Mother": Voice(POLISH_HIGH, semitones=-3.7, length=1.12),
+        "Noonwraith": Voice(POLISH_HIGH, semitones=-1.6, length=1.20),
+        "Nameless": Voice(POLISH_LOW, semitones=-4.5, length=1.14),
     },
     "en": {
         "Narrator": Voice(ENGLISH, "p922", -0.4, 1.02),
@@ -54,10 +62,19 @@ CAST = {
         "Guard": Voice(ENGLISH, "p2531", -0.5, 0.94),
         "Stranger": Voice(ENGLISH, "p6544", -1.6, 1.05),
         "Echo": Voice(ENGLISH, "p4535", -3.6, 1.10),
+        "Ka'Zareth": Voice(ENGLISH, "p922", -2.6, 1.13),
+        "Nema": Voice(ENGLISH, "p6544", -2.2, 0.96),
+        "Aelirya": Voice(ENGLISH, "p3922", -0.5, 0.97),
+        "Mila": Voice(ENGLISH, "p3615", 1.7, 0.89),
+        "Mother": Voice(ENGLISH, "p6544", -3.1, 1.13),
+        "Noonwraith": Voice(ENGLISH, "p3922", -1.7, 1.19),
+        "Nameless": Voice(ENGLISH, "p8848", -3.2, 1.13),
     },
 }
 ALIASES = {
     "Kronikarz": "Narrator",
+    "Jaruna": "Mother", "Matka": "Mother",
+    "Południca": "Noonwraith", "Bezimienny": "Nameless", "Nameless One": "Nameless", "The Nameless One": "Nameless",
     "Strażnik": "Guard", "Kapłan": "Guard", "Priest": "Guard",
     "Ostatni król": "King", "Last King": "King",
     "Król bez twarzy": "King", "Faceless King": "King",
@@ -97,6 +114,26 @@ MOODS = {
     "tension": (-0.3, 1.08, 0.26, 0.90),
     "urgent": (0.8, 0.89, 0.22, 1.12),
     "question": (0.35, 1.04, 0.24, 0.98),
+    "reassure": (-0.2, 1.09, 0.27, 0.88),
+    "defiant": (0.65, 0.94, 0.24, 1.09),
+    "relief": (0.5, 1.06, 0.26, 0.94),
+}
+# The same cue produces a restrained answer from the clerk, a clipped
+# reaction from Nema, or a more animated one from Rikk. Slower is not always
+# sadder: each actor keeps their own base register, attack and rhythms.
+TEMPERAMENT = {
+    # pitch range, pace response, pause bias, volume response
+    "Narrator": (0.73, 0.84, 0.025, 0.78),
+    "Thorgar": (0.64, 0.86, 0.065, 0.71),
+    "Borin": (0.93, 1.08, -0.015, 0.95),
+    "Eira": (1.21, 1.09, 0.038, 0.89),
+    "Rikk": (1.35, 1.18, -0.015, 1.17),
+    "Nix": (0.85, 1.03, 0.050, 0.83),
+    "Ka'Zareth": (0.53, 0.83, 0.075, 0.62),
+    "Nema": (0.87, 1.17, -0.010, 1.04),
+    "Aelirya": (1.09, 1.09, 0.025, 1.02),
+    "Nameless": (0.51, 0.92, 0.090, 0.68),
+    "Mother": (0.73, 1.05, 0.060, 0.82),
 }
 GRIEF = {
     "pl": ("miało ich uwolnić", "nie chciałem", "nie chciałam", "wybacz", "przepraszam",
@@ -112,6 +149,20 @@ TENSION = {
 }
 
 
+REASSURE = {
+    "pl": ("jestem z tobą", "nie jesteś sam", "nie jesteś sama", "trzymaj mnie", "oddychaj"),
+    "en": ("i am with you", "i'm with you", "you are not alone", "hold my hand", "breathe with me"),
+}
+DEFIANT = {
+    "pl": ("nie oddam", "nie pozwolę", "nie dostaniesz", "nie wydam"),
+    "en": ("i will not give", "i will not let", "you don't get to", "i won't give"),
+}
+RELIEF = {
+    "pl": ("udało się", "wróciłeś", "wróciłaś", "nic ci nie jest", "są bezpieczni"),
+    "en": ("we made it", "you came back", "you made it", "you're safe", "they are safe"),
+}
+
+
 def mood_for(text: str, language: str) -> str:
     lower = text.casefold()
     if "!" in text:
@@ -120,12 +171,13 @@ def mood_for(text: str, language: str) -> str:
         return "grief"
     if "?" in text:
         return "question"
-    if any(word in lower for word in TENSION[language]):
-        return "tension"
+    for mood, markers in (("reassure", REASSURE), ("defiant", DEFIANT), ("relief", RELIEF), ("tension", TENSION)):
+        if any(word in lower for word in markers[language]):
+            return mood
     return "neutral"
 
 
-def expressive_parts(voice: Voice, text: str, language: str) -> list[tuple[Voice, str]]:
+def expressive_parts(voice: Voice, text: str, language: str, role: str = "Narrator") -> list[tuple[Voice, str]]:
     text = normalize_speech(text)
     if not any(char.isalnum() for char in text):
         return []
@@ -134,8 +186,11 @@ def expressive_parts(voice: Voice, text: str, language: str) -> list[tuple[Voice
         if not any(char.isalnum() for char in sentence):
             continue
         pitch, speed, pause, level = MOODS[mood_for(sentence, language)]
-        style = replace(voice, semitones=round(voice.semitones + pitch, 3),
-                        length=round(voice.length * speed, 3), pause=pause, level=level)
+        range_, response, rest, intensity = TEMPERAMENT.get(role, (1.0, 1.0, 0.0, 1.0))
+        style = replace(voice, semitones=round(voice.semitones + pitch * range_, 3),
+                        length=round(voice.length * (1.0 + (speed - 1.0) * response), 3),
+                        pause=round(max(0.1, pause + rest), 3),
+                        level=round(1.0 + (level - 1.0) * intensity, 3))
         if parts and parts[-1][0] == style:
             parts[-1] = (style, parts[-1][1] + " " + sentence)
         else:
@@ -153,7 +208,7 @@ def split_cast(text: str, language: str) -> list[tuple[Voice, str]]:
         name, colon, words = line.partition(":")
         role = ALIASES.get(name, name)
         if colon and role in cast and words.strip():
-            parts.extend(expressive_parts(cast[role], words.strip(), language))
+            parts.extend(expressive_parts(cast[role], words.strip(), language, role))
         else:
             parts.extend(expressive_parts(cast["Narrator"], line, language))
     return parts
@@ -227,6 +282,29 @@ def render_pack(chapter: dict, cache: Path, output: Path) -> tuple[int, int]:
     return len(pages), round(frames / SAMPLE_RATE)
 
 
+def verify_packs(chapters: list, directory: Path) -> int:
+    if not chapters:
+        raise ValueError("Empty campaign voice plan")
+    expected = {}
+    for chapter in chapters:
+        name = f"{chapter['id']}-{chapter['language']}.zip"
+        pages = {sha256(page.encode()).hexdigest() + ".mp3" for page in chapter["pages"]}
+        if name in expected or not pages:
+            raise ValueError(f"Duplicate or empty campaign chapter in the plan: {name}")
+        expected[name] = pages
+    found = {path.name for path in directory.glob("*.zip")}
+    if found != expected.keys():
+        raise ValueError(f"Voice packs missing={sorted(expected.keys() - found)}, extra={sorted(found - expected.keys())}")
+    for name, pages in expected.items():
+        with zipfile.ZipFile(directory / name) as pack:
+            contents = pack.infolist()
+            if len(contents) != len(pages) or {item.filename for item in contents} != pages:
+                raise ValueError(f"Voice pages do not match the campaign text: {name}")
+            if any(item.file_size <= 0 for item in contents) or pack.testzip() is not None:
+                raise ValueError(f"Corrupt or empty spoken page: {name}")
+    return len(expected)
+
+
 def self_test() -> None:
     assert normalize_speech("Po drugiej stronie bramy ktoś krzyczy: «Złodziej!».") == "Po drugiej stronie bramy ktoś krzyczy: Złodziej!"
     assert normalize_speech("„Zażółć gęślą jaźń” • ★") == "Zażółć gęślą jaźń"
@@ -244,12 +322,39 @@ def self_test() -> None:
     assert all("«" not in words and "»" not in words for _, words in parts)
     english = split_cast("Rikk: I’m sorry. Run!", "en")
     assert len(english) == 2 and english[0][0].length > english[1][0].length
-    print("Campaign speech normalization and prosody PASSED.", flush=True)
+    for language, dialogue in [
+        ("pl", "Ka'Zareth: Wrócę po ciebie.\nNema: Otwórz bramę!"),
+        ("en", "Ka'Zareth: I will return for you.\nNema: Open the gate!"),
+    ]:
+        voices = split_cast(dialogue, language)
+        assert len(voices) == 2 and voices[0][1] == dialogue.splitlines()[0].split(": ")[1]
+        assert [voice.model for voice, _ in voices] == [CAST[language][role].model for role in ("Ka'Zareth", "Nema")]
+        assert voices[0][0].semitones != voices[1][0].semitones and voices[0][0].length > voices[1][0].length
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp)
+        page = "Original page"
+        chapters = [{"id": "test", "language": "pl", "pages": [page]}]
+        with zipfile.ZipFile(path / "test-pl.zip", "w") as pack:
+            pack.writestr(sha256(page.encode()).hexdigest() + ".mp3", b"fixture")
+        assert verify_packs(chapters, path) == 1
+        try:
+            verify_packs([dict(chapters[0], pages=["Edited page"])], path)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("A stale pack was unexpectedly accepted")
+    clerk = expressive_parts(CAST["pl"]["Ka'Zareth"], "Stój!", "pl", "Ka'Zareth")[0][0]
+    thief = expressive_parts(CAST["pl"]["Rikk"], "Stój!", "pl", "Rikk")[0][0]
+    assert clerk.pause > thief.pause and clerk.level < thief.level
+    assert split_cast("Jaruna: Oddychaj ze mną.", "pl")[0][1] == "Oddychaj ze mną."
+    assert mood_for("They are safe.", "en") == "relief"
+    print("Campaign speech normalization, prosody, cast and archive checks PASSED.", flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--verify-packs", type=Path, help="Verify packs in this directory against the plan")
     parser.add_argument("plan", type=Path, nargs="?")
     parser.add_argument("models", type=Path, nargs="?")
     parser.add_argument("cache", type=Path, nargs="?")
@@ -258,6 +363,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return
+    if args.verify_packs is not None:
+        if args.plan is None:
+            parser.error("--verify-packs requires the campaign plan")
+        count = verify_packs(json.loads(args.plan.read_text()), args.verify_packs)
+        print(f"Verified {count} campaign voice packs.")
         return
     if any(value is None for value in (args.plan, args.models, args.cache, args.output)):
         parser.error("plan, models, cache and output are required for rendering")

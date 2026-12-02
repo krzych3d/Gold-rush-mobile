@@ -36,7 +36,7 @@ func _run() -> void:
 		return
 	game.main_menu_overlay.find_child("LanguageEN", true, false).pressed.emit()
 	await process_frame
-	if not require(game.presentation.language == "en" and game.main_menu_overlay.find_child("StartGame", true, false).text == "START GAME", "Home switch did not update labels immediately"):
+	if not require(game.presentation.language == "en" and game.main_menu_overlay.find_child("StartGame", true, false).text == "QUICK PLAY", "Home switch did not update labels immediately"):
 		return
 	game._show_settings()
 	var language: OptionButton = game.settings_overlay.find_child("LanguageMode", true, false)

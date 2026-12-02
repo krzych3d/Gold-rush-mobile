@@ -1,5 +1,30 @@
 # Gold Rush Mobile — Vault Wars
 
+## Four chronicles and one finale (0.5.0)
+
+Each faction has seven chapters. The Voidborn chronicle unlocks at account
+level 10; the elven chronicle unlocks at level 5. Their accounts of Vargheim
+fill in what the dwarf and goblin books could not have known. The bonus
+finale unlocks after all four chronicles, without a payment. Earlier choices
+change which roles fit which route, the help available and the endings
+offered. Existing chapters, save IDs and settings remain valid.
+
+The Book of Costumes offers five sets per faction: the default, one reward
+for completing the faction's chronicle and three sets sold for Memory Shards.
+Already-earned looks are preserved on upgrade. The Voidborn roster now
+matches its violet, obsidian and gold portrait in the faction menu; its old
+bronze and white sets remain. Outfits do not change statistics or the price
+of recruiting and playing.
+
+The 15 guided lessons still use the real battle simulator without a timer.
+The menu separates the main game modes from secondary screens. The dialogue
+is available offline in Polish and English, with individual pitch, pace,
+pauses and responses to emotional cues for the recurring characters.
+
+To verify a release, export the Godot dialogue plan, check the exact voice
+archives and run the campaign, battle art, wardrobe, menu and guided
+tutorial smoke tests. Preview packages do not update a differently signed app.
+
 ## Readable battle art, narrator and goblin opening (0.4.2)
 
 The arsenal gives units and traps more illustration space and pairs support
