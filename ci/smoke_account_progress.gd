@@ -150,8 +150,7 @@ func _run() -> void:
 	game.account.total_xp = Account.xp_for_level(20)
 	if not require(game.raider_stats(0, 0, false, 0) == stats_before, "Account level changes unit combat stats"):
 		return
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	clean(PATH)
 	print("Account progression PASSED: thresholds 1–20, normal/fast-match XP, duplicate prevention, persistent saves, backup/failed-save preservation, real race locks, previews and match-level unlock")
 	quit(0)
