@@ -1,4 +1,9 @@
 extends Control
+
+## Presentation notifications; the simulation has already committed the outcome
+## before emitting battle_concluded. Neither listener may decide who won.
+signal battle_finale_started
+signal battle_concluded(outcome: String, is_campaign: bool)
 const L10n = preload("res://scripts/localization.gd")
 const Pose = preload("res://scripts/unit_animation.gd")
 const Skins = preload("res://scripts/unit_skins.gd")
@@ -14,6 +19,9 @@ const Battlefields = preload("res://scripts/battlefields.gd")
 const BATTLE_SCENERY = preload("res://assets/ui/lobby/epic_vault_menu.png")
 var battle_shell: Control
 const CinematicOutcome = preload("res://scripts/cinematic_outcome.gd")
+const FinaleCue = preload("res://scripts/battle_finale_cue.gd")
+const FinaleReveal = preload("res://scripts/battle_finale_reveal.gd")
+const FINALE_RISK_GOLD := 175
 const LobbyScreen = preload("res://scripts/lobby_screen.gd")
 const MobileSettings = preload("res://scripts/mobile_settings.gd")
 const AccountProgress = preload("res://scripts/account_progress.gd")
@@ -169,6 +177,14 @@ var main_menu_button: Button
 var map_mode_button: Button
 var menu_confirmation: Control
 var result_overlay: Control
+var finale_cue: PanelContainer
+var finale_announced := false
+var finale_reveal: Control
+var finale_layer: CanvasLayer
+var finale_result_panel: Control
+var finale_result_process := Node.PROCESS_MODE_INHERIT
+var finale_story_voice: AudioStreamPlayer
+var finale_story_voice_was_paused := false
 var main_menu_overlay: Control
 var help_overlay: Control
 var map_toggle_button: Button
@@ -540,6 +556,9 @@ func _ready() -> void:
 	battle_shell.game = self
 	battle_shell.legacy_root = root
 	add_child(battle_shell)
+	var header_column: Node = battle_shell.header.get_child(0)
+	finale_cue = FinaleCue.new()
+	header_column.add_child(finale_cue)
 	if not tutorial_mode:
 		if get_tree().has_meta(CAMPAIGN_LAUNCH_META):
 			var next: int = int(get_tree().get_meta(CAMPAIGN_LAUNCH_META))
@@ -581,6 +600,8 @@ func _present_campaign(mode: String, won: bool = false) -> void:
 	panel.z_index = 125
 	campaign_overlay = panel
 	add_child(panel)
+	if mode == "result":
+		_hold_finale_panel(panel, panel.dialogue_voice)
 
 func _close_campaign_overlay() -> void:
 	if not is_instance_valid(campaign_overlay):
@@ -690,6 +711,12 @@ func _finish_campaign(won: bool) -> void:
 		campaign_choice_pending = not str(mission.get("decision", "")).is_empty() and not account.campaign_choices.has(str(mission.get("decision", "")))
 		if not campaign_choice_pending:
 			_save_campaign_victory()
+	var outcome := "win" if won else "loss"
+	var detail := StoryCampaign.copy("Cel rozdziału osiągnięty.", "The chapter objective is complete.")
+	if not won:
+		detail = StoryCampaign.copy("Twój skarbiec jest pusty.", "Your vault is empty.") if gold[0] <= 0 else StoryCampaign.copy("Cel rozdziału nie został osiągnięty.", "The chapter objective was not met.")
+	_start_finale_reveal(outcome, detail, true)
+	battle_concluded.emit(outcome, true)
 	_present_campaign("result", won)
 
 func _save_campaign_victory(choice: String = "") -> void:
@@ -856,6 +883,8 @@ func _apply_presentation(persist: bool = false) -> void:
 		performance_label.visible = presentation.show_fps
 	if is_instance_valid(menu_music):
 		menu_music.stream_paused = not presentation.music_enabled
+	if presentation.reduced_motion and is_instance_valid(finale_reveal):
+		finale_reveal.dismiss()
 	# Hidden previews are paused too, so returning from settings preserves comfort.
 	for screen in [main_menu_overlay, selection_layer]:
 		if is_instance_valid(screen):
@@ -985,6 +1014,9 @@ func _choose_faction(index: int) -> void:
 	account_wave_active = false
 	account_reward = {}
 	pending_account_reward = {}
+	finale_announced = false
+	_dismiss_finale_reveal()
+	if is_instance_valid(finale_cue): finale_cue.clear()
 	phase = "PREP"
 	remaining = PREP_TIME
 	_set_message(RACE_DESCRIPTIONS[index])
@@ -1689,26 +1721,114 @@ func _check_vaults() -> bool:
 	var rewarded_waves: int = account_finished_waves + (1 if account_wave_active else 0)
 	var won: bool = gold[1] <= 0 and gold[0] > 0
 	var drawn: bool = gold[1] <= 0 and gold[0] <= 0
+	# Protect the write even against a re-entrant account.changed listener.
+	phase = "END"
+	remaining = 0.0
 	var shards := 0
 	if is_inside_tree() and is_instance_valid(reward_ads) and not drawn:
 		shards = AccountProgress.Wallet.DUEL_WIN_REWARD if won else AccountProgress.Wallet.DUEL_LOSS_REWARD
 	account_reward = account.claim_match(account_match_id, won, rewarded_waves, account_battle_seconds, shards)
 	if shards > 0 and account_reward.get("status") == "saved":
 		reward_ads.settle_duel_payouts()
-	phase = "END"
-	remaining = 0.0
-	if gold[0] <= 0 and gold[1] <= 0:
+	if drawn:
 		_set_message("DRAW! BOTH VAULTS ARE EMPTY")
-	elif gold[1] <= 0:
+	elif won:
 		_set_message("VICTORY! ENEMY VAULT DESTROYED")
 	else:
 		_set_message("DEFEAT! YOUR VAULT IS EMPTY")
 	victory_reason = message
-	call_deferred("_show_cinematic_result")
+	var outcome := "win" if won else "draw" if drawn else "loss"
+	var detail := StoryCampaign.copy("Skarbiec wroga upadł.", "The enemy vault has fallen.") if won else StoryCampaign.copy("Twój skarbiec jest pusty.", "Your vault is empty.")
+	if drawn: detail = StoryCampaign.copy("Oba skarbce są puste.", "Both vaults are empty.")
+	_start_finale_reveal(outcome, detail, false)
+	battle_concluded.emit(outcome, false)
+	call_deferred("_show_cinematic_result", account_match_id)
 	return true
 
-func _show_cinematic_result() -> void:
+func _sync_finale_cue() -> void:
+	if not is_instance_valid(finale_cue): return
+	if phase not in ["PREP", "ATTACK"] or tutorial_mode or is_instance_valid(tutorial_session):
+		finale_cue.clear()
+		return
+	if is_instance_valid(campaign_overlay) or is_instance_valid(wave_summary_overlay):
+		return # These pages suspend the combat clock and can have their own voice.
+	var pressure := Rules.vault_pressure(wave) if campaign_index < 0 else 0
+	var risk := maxi(FINALE_RISK_GOLD, pressure + 40)
+	var player_danger: bool = gold[0] > 0 and gold[0] <= risk
+	var enemy_danger: bool = campaign_index < 0 and gold[1] > 0 and gold[1] <= risk
+	var campaign_last: bool = campaign_index >= 0 and wave >= int(StoryCampaign.MISSIONS[campaign_index]["waves"])
+	var kind := ""
+	var detail := ""
+	if campaign_last:
+		kind = "last"
+		detail = StoryCampaign.copy("SPRAWDŹ CEL", "CHECK OBJECTIVE")
+	elif player_danger or enemy_danger:
+		kind = "danger"
+		if player_danger and enemy_danger:
+			detail = StoryCampaign.copy("OBA SKARBCE", "BOTH VAULTS")
+		else:
+			detail = StoryCampaign.copy("TWÓJ SKARBIEC", "YOUR VAULT") if player_danger else StoryCampaign.copy("SKARBIEC WROGA", "ENEMY VAULT")
+	elif pressure > 0:
+		kind = "pressure"
+		detail = StoryCampaign.copy("−%d ZŁOTA PO FALI", "−%d GOLD AFTER WAVE") % pressure
+	# Quick Play never claims to have a fixed last wave. When a vault is low,
+	# the live attack clock still gives an accurate warning of settlement.
+	if kind in ["last", "danger"] and phase == "ATTACK" and remaining > 0.0 and remaining <= FinaleCue.COUNTDOWN_SECONDS:
+		detail = StoryCampaign.copy("%d s DO KOŃCA FALI", "%d s LEFT THIS WAVE") % ceili(remaining)
+	finale_cue.update_cue(kind, detail, presentation.reduced_motion)
+	if not kind.is_empty() and phase == "ATTACK" and not finale_announced:
+		finale_announced = true
+		battle_finale_started.emit()
+
+func _start_finale_reveal(outcome: String, detail: String, story: bool) -> void:
+	if is_instance_valid(finale_cue): finale_cue.clear()
+	# In an ordinary duel combat may finish behind the leave confirmation.
+	_dismiss_menu_confirmation()
+	if presentation.reduced_motion or tutorial_mode or is_instance_valid(tutorial_session) or not is_inside_tree() or not is_instance_valid(battle_shell):
+		return
+	finale_layer = CanvasLayer.new()
+	finale_layer.name = "BattleFinaleLayer"
+	# The existing account XP visuals use canvas layer 120.
+	finale_layer.layer = 150
+	add_child(finale_layer)
+	finale_reveal = FinaleReveal.new()
+	finale_reveal.outcome = outcome
+	finale_reveal.reason = detail
+	finale_reveal.story = story
+	finale_reveal.battery = presentation.effective_quality == "battery"
+	finale_reveal.completed.connect(_dismiss_finale_reveal)
+	finale_layer.add_child(finale_reveal)
+
+func _hold_finale_panel(panel: Control, voice: AudioStreamPlayer = null) -> void:
+	if not is_instance_valid(finale_reveal): return
+	# Keep the real result in its normal scene and freeze its visual clock
+	# under the short overlay. The initial reward and choice stay single-use.
+	finale_result_panel = panel
+	finale_result_process = panel.process_mode
+	finale_result_panel.process_mode = Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(voice):
+		finale_story_voice = voice
+		finale_story_voice_was_paused = voice.stream_paused
+		voice.stream_paused = true
+
+func _dismiss_finale_reveal() -> void:
+	if is_instance_valid(finale_result_panel):
+		finale_result_panel.process_mode = finale_result_process
+	if is_instance_valid(finale_story_voice):
+		finale_story_voice.stream_paused = finale_story_voice_was_paused
+	finale_story_voice = null
+	finale_result_panel = null
+	if is_instance_valid(finale_reveal): finale_reveal.hide()
+	if is_instance_valid(finale_layer):
+		remove_child(finale_layer)
+		finale_layer.queue_free()
+	finale_reveal = null
+	finale_layer = null
+
+func _show_cinematic_result(match_id_at_finish: String = "") -> void:
 	if phase != "END" or result_overlay != null or not is_inside_tree() or campaign_index >= 0 or tutorial_mode:
+		return
+	if not match_id_at_finish.is_empty() and match_id_at_finish != account_match_id:
 		return
 	if menu_music != null:
 		menu_music.stop()
@@ -1729,6 +1849,10 @@ func _show_cinematic_result() -> void:
 	result_overlay.main_menu_requested.connect(_return_to_main_menu)
 	result_overlay.present(gold[1] <= 0 and gold[0] > 0,
 		gold[0] <= 0 and gold[1] <= 0, victory_reason, wave, gold[0], gold[1])
+	# Sound is allowed during the reveal, while the result and XP tween wait.
+	if is_instance_valid(finale_reveal):
+		result_overlay.score_player.process_mode = Node.PROCESS_MODE_ALWAYS
+		_hold_finale_panel(result_overlay)
 
 func _restart_match() -> void:
 	if is_instance_valid(reward_ads): reward_ads.leave_result(account_match_id)
@@ -1835,6 +1959,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _navigate_back() -> void:
+	if is_instance_valid(finale_reveal):
+		finale_reveal.dismiss()
+		return
 	if is_instance_valid(wardrobe_overlay):
 		_close_wardrobe()
 		return
@@ -2010,6 +2137,7 @@ func _refresh() -> void:
 	_refresh_localized_cards()
 	if is_instance_valid(battle_shell):
 		battle_shell.sync()
+	_sync_finale_cue()
 	if tutorial_mode and is_instance_valid(tutorial_coach):
 		tutorial_coach.sync_controls()
 	arena.queue_redraw()
