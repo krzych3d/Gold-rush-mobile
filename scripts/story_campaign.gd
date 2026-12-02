@@ -219,7 +219,7 @@ var advance: Button
 var previous: Button
 var skip_dialogue: Button
 var voice_button: Button
-var dialogue_voice: AudioStreamPlayer
+var dialogue_voice: Voice
 var choices_box: VBoxContainer
 var context_button: Button
 var context_open := false

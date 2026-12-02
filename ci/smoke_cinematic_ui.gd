@@ -2,6 +2,8 @@ extends SceneTree
 ## Full gameplay contract: epic start menu, tutorial, upgrades, navigation,
 ## victory/defeat presentation and original orchestral audio.
 
+const MatchMusicChecks = preload("res://ci/match_music_checks.gd")
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -102,5 +104,9 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	await create_timer(0.12).timeout
+	var music_checks := MatchMusicChecks.new()
+	if not await music_checks.run(self):
+		quit(1)
+		return
 	print("Cinematic UI smoke PASSED: main menu, rules, 5 vault tiers, match exit, victory, music")
 	quit(0)

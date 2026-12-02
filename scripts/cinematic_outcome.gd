@@ -6,7 +6,7 @@ const L10n = preload("res://scripts/localization.gd")
 signal play_again_requested
 signal main_menu_requested
 
-const OutcomeMusic = preload("res://scripts/outcome_music.gd")
+const MatchMusic = preload("res://scripts/match_music.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const AccountPanel = preload("res://scripts/account_progress_panel.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
@@ -18,6 +18,7 @@ var is_victory := false
 var reduced_motion := false
 var effect_count := 46
 var music_enabled := true
+var ad_fullscreen := false
 var account
 var account_reward: Dictionary = {}
 var ad_service
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_recenter_particles()
 	score_player = AudioStreamPlayer.new()
 	score_player.name = "CinematicResultScore"
-	score_player.volume_db = -8.0
+	score_player.volume_db = MatchMusic.RESULT_DB
 	add_child(score_player)
 
 func _recenter_particles() -> void:
@@ -203,9 +204,19 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 		pulse.tween_property(headline, "modulate", Color(1.0, 0.90, 0.68), 1.35)
 		pulse.tween_property(headline, "modulate", Color.WHITE, 1.35)
 	if music_enabled:
-		score_player.stream = OutcomeMusic.render(victory, draw)
+		score_player.stream = MatchMusic.result(victory, draw)
 		score_player.play()
+	_update_score_pause()
+
+func set_music_enabled(value: bool) -> void:
+	music_enabled = value
+	_update_score_pause()
+
+func _update_score_pause() -> void:
+	if is_instance_valid(score_player):
+		score_player.stream_paused = ad_fullscreen or not music_enabled
 
 func _ad_fullscreen_changed(showing: bool) -> void:
-	score_player.stream_paused = showing or not music_enabled
+	ad_fullscreen = showing
+	_update_score_pause()
 	confetti.emitting = not showing and not reduced_motion
