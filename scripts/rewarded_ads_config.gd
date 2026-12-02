@@ -12,7 +12,16 @@ static func _valid(value: String, separator: String) -> bool:
 	expression.compile("^ca-app-pub-[0-9]{16}" + separator + "[0-9]{10}$")
 	return expression.search(value) != null
 static func enabled(debug: bool) -> bool:
-	return debug or (_valid(_read("app_id"), "~") and _valid(_read("rewarded_unit_id"), "/"))
+	if debug: return true
+	var config := ConfigFile.new()
+	if config.load(CONFIG) != OK: return false
+	return publisher_enabled(config)
+static func publisher_enabled(config: ConfigFile) -> bool:
+	# Production must opt in explicitly; identifiers alone never activate it.
+	if config.get_value("admob", "enable_live_ads", false) != true: return false
+	var app := str(config.get_value("admob", "app_id", ""))
+	var unit := str(config.get_value("admob", "rewarded_unit_id", ""))
+	return _valid(app, "~") and _valid(unit, "/") and app.get_slice("~", 0) == unit.get_slice("/", 0)
 static func app_id(debug: bool) -> String:
 	return TEST_APP_ID if debug else _read("app_id")
 static func unit_id(debug: bool) -> String:

@@ -131,7 +131,17 @@ func _wallet() -> void:
 	wallet.balance = Wallet.MAX_BALANCE - 49
 	require(not wallet.can_reward(match_id(99)), "Wallet overflow is possible")
 	require(Config.app_id(true) == Config.TEST_APP_ID and Config.unit_id(true) == Config.TEST_UNIT_ID and Config.enabled(true), "Debug APK can use live publisher ads")
-	require(not Config.enabled(false), "Unconfigured release enables live advertisements")
+	require(not Config.enabled(false), "Release enables live advertisements without approval")
+	var publisher := ConfigFile.new()
+	publisher.set_value("admob", "app_id", "ca-app-pub-0000000000000001~0000000001")
+	publisher.set_value("admob", "rewarded_unit_id", "ca-app-pub-0000000000000001/0000000002")
+	require(not Config.publisher_enabled(publisher), "IDs alone cannot enable live advertisements")
+	publisher.set_value("admob", "enable_live_ads", true)
+	require(Config.publisher_enabled(publisher), "A correctly enabled publisher configuration is rejected")
+	publisher.set_value("admob", "rewarded_unit_id", "ca-app-pub-0000000000000002/0000000002")
+	require(not Config.publisher_enabled(publisher), "Mismatched publisher IDs activate advertisements")
+	publisher.set_value("admob", "rewarded_unit_id", "ca-app-pub-0000000000000001/short")
+	require(not Config.publisher_enabled(publisher), "Malformed unit ID activates advertisements")
 
 func _callbacks() -> void:
 	var service = make_service("service")
