@@ -46,7 +46,8 @@ jobs:
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::APK publication paused: configure the four persistent ANDROID_KEYSTORE/KEY signing secrets. Random replacement keys break updates and progress retention."
+            echo "::error::APK not built or published: configure the four persistent ANDROID_KEYSTORE/KEY signing secrets. Random replacement keys break updates and progress retention."
+            exit 1
           fi
   apk:
     needs: signing
