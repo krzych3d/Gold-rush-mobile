@@ -602,6 +602,9 @@ func _stop_match_score() -> void:
 		menu_music.stop()
 		menu_music.stream = null
 
+func _exit_tree() -> void:
+	_stop_match_score()
+
 func _start_battle_score() -> void:
 	if wave != 1 or battle_score_started or not is_instance_valid(menu_music):
 		return
