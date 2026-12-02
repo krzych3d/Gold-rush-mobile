@@ -115,7 +115,12 @@ jobs:
           python -m venv "$RUNNER_TEMP/campaign-voice-venv"
           "$RUNNER_TEMP/campaign-voice-venv/bin/pip" install 'piper-tts==1.8.0' numpy onnxruntime
           "$RUNNER_TEMP/campaign-voice-venv/bin/python" ci/render_campaign_voices.py --self-test
-          command -v ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -o Acquire::Retries=3
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep 'libmp3lame'
           mkdir -p "$RUNNER_TEMP/campaign-models"
           BASE='https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058'
           for model in pl/pl_PL/darkman/medium/pl_PL-darkman-medium pl/pl_PL/gosia/medium/pl_PL-gosia-medium en/en_US/libritts/high/en_US-libritts-high; do
