@@ -6,6 +6,7 @@ const Preview = preload("res://scripts/menu_preview.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const Battlefields = preload("res://scripts/battlefields.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
+const LanguagePicker = preload("res://scripts/language_picker.gd")
 const AccountPanel = preload("res://scripts/account_progress_panel.gd")
 const CurrencyBalance = preload("res://scripts/currency_balance.gd")
 const TutorialLessons = preload("res://scripts/tutorial_lessons.gd")
@@ -53,6 +54,7 @@ var race_navigation: HBoxContainer
 var race_confirm: Button
 var account_badge: PanelContainer
 var home_header: HBoxContainer
+var language_picker: HBoxContainer
 var home_logo: TextureRect
 var home_dock: VBoxContainer
 var home_more_panel: PanelContainer
@@ -385,22 +387,19 @@ func _build_home_header() -> void:
 		balance.compact = true
 		wallet.add_child(balance)
 	home_header.add_spacer(false)
-	var row := HBoxContainer.new()
-	row.name = "LanguageSwitch"
-	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_theme_constant_override("separation", 6)
-	home_header.add_child(row)
-	for code in L10n.LANGUAGES:
-		var choice := _button(row, code.to_upper(), "Language" + code.to_upper(), game._change_language.bind(code))
-		choice.custom_minimum_size = Vector2(80, 58)
-		choice.disabled = code == game.presentation.language
-		Epic.button(choice, code == game.presentation.language, 18)
-		choice.tooltip_text = "Polski" if code == "pl" else "English"
+	_add_language_picker(home_header, "LanguageSwitch")
+
+func _add_language_picker(parent: Control, id: String, full_names: bool = false) -> void:
+	language_picker = LanguagePicker.new()
+	language_picker.name = id
+	language_picker.configure(game.presentation.language, game._change_language, full_names)
+	parent.add_child(language_picker)
 
 func rebuild_language() -> void:
 	# Rebuild visible labels without replacing the game, purchases or preferences.
 	if mode == "home" and is_instance_valid(account_badge) and not account_badge.visual_done:
 		game.pending_account_reward = game._remaining_account_reward(account_badge)
+	var retained_language_focus: bool = is_instance_valid(language_picker) and language_picker.has_choice_focus()
 	var retained_race := focus_race
 	var retained_entry := focus_entry
 	var retained_category: int = category_filter.selected if is_instance_valid(category_filter) else 0
@@ -414,6 +413,8 @@ func rebuild_language() -> void:
 	race_cards.clear()
 	live_preview = null
 	_ready()
+	if retained_language_focus and is_instance_valid(language_picker):
+		language_picker.focus_selected()
 	if mode == "race":
 		select_race(retained_race)
 	if mode == "codex":
@@ -937,15 +938,7 @@ func _build_settings() -> void:
 	_heading(L10n.t("USTAWIENIA"), L10n.t("Dostosuj oprawę do telefonu i swojego komfortu."))
 	var language_panel := _panel(content)
 	language_panel.add_child(_label(L10n.t("JĘZYK"), 24, GOLD))
-	var language := OptionButton.new()
-	language.name = "LanguageMode"
-	language.custom_minimum_size.y = 66
-	language.add_item("Polski")
-	language.add_item("English")
-	language.selected = L10n.LANGUAGES.find(game.presentation.language)
-	language_panel.add_child(language)
-	Epic.option(language, 20)
-	language.item_selected.connect(func(index: int) -> void: game.call_deferred("_change_language", L10n.LANGUAGES[index]))
+	_add_language_picker(language_panel, "LanguageMode", true)
 	language_panel.add_child(_label(L10n.t("Zmiana języka działa od razu i zostaje zapisana."), 18))
 	_build_account_backup(content)
 	if is_instance_valid(game.reward_ads) and game.reward_ads.supported():

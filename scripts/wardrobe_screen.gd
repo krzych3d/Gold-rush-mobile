@@ -4,6 +4,7 @@ const Skins = preload("res://scripts/unit_skins.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const Preview = preload("res://scripts/menu_preview.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
+const LanguagePicker = preload("res://scripts/language_picker.gd")
 const L10n = preload("res://scripts/localization.gd")
 var game
 var race := 0
@@ -12,6 +13,7 @@ var role := 0
 var action := -1
 var reverse := false
 var margin: MarginContainer
+var language_picker: HBoxContainer
 var body: BoxContainer
 var preview: Control
 var title: Label
@@ -77,10 +79,10 @@ func _build() -> void:
 	var heading_label := _label(heading, Skins.text(["KSIĘGA STROJÓW", "BOOK OF COSTUMES"]), 26)
 	Epic.heading(heading_label, 26)
 	heading_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for code in ["pl", "en"]:
-		var language_button := _button(heading, code.to_upper(), game._change_language.bind(code))
-		language_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-		language_button.custom_minimum_size.x = 64
+	language_picker = LanguagePicker.new()
+	language_picker.name = "LanguageSwitch"
+	language_picker.configure(game.presentation.language, game._change_language)
+	heading.add_child(language_picker)
 	var back := _button(heading, Skins.text(["WRÓĆ", "BACK"]), game._close_wardrobe)
 	back.name = "CloseWardrobe"
 	back.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -172,11 +174,14 @@ func _layout() -> void:
 	preview.custom_minimum_size.y = 300 if body.vertical else 280
 
 func rebuild_language() -> void:
+	var retained_language_focus: bool = is_instance_valid(language_picker) and language_picker.has_choice_focus()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
 	_build()
 	_layout()
+	if retained_language_focus:
+		language_picker.focus_selected()
 
 func _select_race(index: int) -> void:
 	race = index
