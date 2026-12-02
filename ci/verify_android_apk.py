@@ -31,7 +31,7 @@ def main():
     code = re.search(r'^version/code=(\d+)', preset, re.M)[1]
     assert f'versionName(0x0101021c)="{version}"' in manifest
     assert f'versionCode(0x0101021b)={code}\n' in manifest
-    expected_package = "com.krzych3d.goldrushmobile.preview" if args.preview else "com.krzych3d.goldrushmobile"
+    expected_package = "com.krzych3d.goldrushmobile.preview050" if args.preview else "com.krzych3d.goldrushmobile"
     assert f'package="{expected_package}"' in manifest
     assert 'minSdkVersion(0x0101020c)=24\n' in manifest
     assert 'allowBackup(0x01010280)=true' in manifest
@@ -51,11 +51,14 @@ def main():
         for script in (ROOT / "scripts").rglob("*.gd"):
             assert archive.read("assets/" + script.relative_to(ROOT).as_posix()) == script.read_bytes(), script
         assert archive.read("assets/config/rewarded_ads.cfg") == (ROOT / "config/rewarded_ads.cfg").read_bytes()
-        assert "assets/startup.tscn.remap" in paths, "Studio startup scene is absent"
-        packs = sorted((ROOT / "assets/audio/campaign").glob("*.zip"))
-        assert len(packs) == 28, "Expected 14 chapters in both languages"
-        for pack in packs:
+        voice_packs = sorted((ROOT / "assets/audio/campaign").glob("*.zip"))
+        assert voice_packs, "No campaign voices prepared for export"
+        expected_voice_paths = {"assets/" + pack.relative_to(ROOT).as_posix() for pack in voice_packs}
+        packaged_voice_paths = {path for path in paths if path.startswith("assets/assets/audio/campaign/") and path.endswith(".zip")}
+        assert packaged_voice_paths == expected_voice_paths, "Campaign voice inventory does not match the prepared packs"
+        for pack in voice_packs:
             assert archive.read("assets/" + pack.relative_to(ROOT).as_posix()) == pack.read_bytes(), pack
+        assert "assets/startup.tscn.remap" in paths, "Studio startup scene is absent"
         for filename, side in [("icon.png", 192), ("icon_foreground.png", 432), ("icon_background.png", 432)]:
             png = archive.read("res/mipmap-xxxhdpi-v4/" + filename)
             assert png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (side, side), "Wrong launcher asset: " + filename

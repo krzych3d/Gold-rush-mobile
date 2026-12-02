@@ -18,6 +18,7 @@ on:
       - 'ci/configure_signing.py'
       - 'ci/verify_android_apk.py'
       - 'ci/render_campaign_voices.py'
+      - 'ci/campaign_voice_stamp.py'
       - 'ci/collect_campaign_voices.gd'
       - '.github/workflows/android-debug.yml'
 
@@ -51,8 +52,8 @@ jobs:
           preset = Path('export_presets.cfg')
           data = preset.read_text()
           assert data.count('package/unique_name="com.krzych3d.goldrushmobile"') == 1
-          data = data.replace('package/unique_name="com.krzych3d.goldrushmobile"', 'package/unique_name="com.krzych3d.goldrushmobile.preview"')
-          data = data.replace('package/name="Gold Rush: Vault Wars"', 'package/name="Vault Wars Preview"')
+          data = data.replace('package/unique_name="com.krzych3d.goldrushmobile"', 'package/unique_name="com.krzych3d.goldrushmobile.preview050"')
+          data = data.replace('package/name="Gold Rush: Vault Wars"', 'package/name="Vault Wars: Seven Gates Preview"')
           for key, value in {'keystore/debug': os.environ['RUNNER_TEMP'] + '/vault-wars-preview.p12', 'keystore/debug_user': 'androiddebugkey', 'keystore/debug_password': 'android'}.items():
               data += '\n' + key + '=' + json.dumps(value) + '\n'
           preset.write_text(data)
@@ -97,19 +98,35 @@ jobs:
         run: python3 ci/prepare_android_ads.py
       - name: Render original fantasy soundtrack (offline, no game CPU cost)
         run: python3 ci/render_menu_music.py
+      - name: Import project and check bundled campaign voice revision
+        id: voice-assets
+        run: |
+          set -euo pipefail
+          ./godot --headless --path . --editor --import --quit 2>&1 | tee import.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script" import.log; then
+            echo "::error::Godot script or scene failed to load; refusing to publish a broken APK."
+            exit 1
+          fi
+          ./godot --headless --path . --script res://ci/collect_campaign_voices.gd -- "$RUNNER_TEMP/campaign-pages.json"
+          if python3 ci/campaign_voice_stamp.py "$RUNNER_TEMP/campaign-pages.json" assets/audio/campaign; then
+            echo "committed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Cache rendered campaign audio (PL and EN)
         id: campaign-audio
+        if: steps.voice-assets.outputs.committed != 'true'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/campaign-voice-packs
-          key: ${{ runner.os }}-campaign-voices-${{ hashFiles('ci/render_campaign_voices.py', 'ci/collect_campaign_voices.gd', 'scripts/story_campaign.gd', 'assets/audio/campaign/VOICE_CREDITS.txt') }}
+          key: ${{ runner.os }}-campaign-voices-${{ hashFiles('ci/render_campaign_voices.py', 'ci/collect_campaign_voices.gd', 'scripts/story_campaign.gd', 'scripts/*chapter*.gd', 'assets/audio/campaign/VOICE_CREDITS.txt') }}
       - name: Set up Python for campaign audio
-        if: steps.campaign-audio.outputs.cache-hit != 'true'
+        if: steps.voice-assets.outputs.committed != 'true' && steps.campaign-audio.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Prepare pinned offline campaign voice models
-        if: steps.campaign-audio.outputs.cache-hit != 'true'
+        if: steps.voice-assets.outputs.committed != 'true' && steps.campaign-audio.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/campaign-voice-venv"
@@ -128,29 +145,22 @@ jobs:
               curl -fL --retry 3 -o "$RUNNER_TEMP/campaign-models/${model##*/}$suffix" "$BASE/$model$suffix"
             done
           done
-      - name: Import and export debug APK
+      - name: Test and export debug APK
         env:
           CAMPAIGN_AUDIO_CACHE_HIT: ${{ steps.campaign-audio.outputs.cache-hit }}
+          USE_COMMITTED_VOICES: ${{ steps.voice-assets.outputs.committed }}
         run: |
           set -euo pipefail
           echo "ANDROID_HOME=$ANDROID_HOME JAVA_HOME=$JAVA_HOME"
-          ./godot --headless --path . --editor --import --quit 2>&1 | tee import.log
-          if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script" import.log; then
-            echo "::error::Godot script or scene failed to load; refusing to publish a broken APK."
-            exit 1
+          if [[ "$USE_COMMITTED_VOICES" != 'true' ]]; then
+            echo "Preparing campaign audio for this source revision..."
+            if [[ "$CAMPAIGN_AUDIO_CACHE_HIT" != 'true' ]]; then
+              "$RUNNER_TEMP/campaign-voice-venv/bin/python" ci/render_campaign_voices.py "$RUNNER_TEMP/campaign-pages.json" "$RUNNER_TEMP/campaign-models" "$RUNNER_TEMP/campaign-pcm" "$RUNNER_TEMP/campaign-voice-packs" --workers 4
+            fi
+            python3 ci/render_campaign_voices.py "$RUNNER_TEMP/campaign-pages.json" --verify-packs "$RUNNER_TEMP/campaign-voice-packs"
+            rm -f assets/audio/campaign/*.zip
+            cp "$RUNNER_TEMP/campaign-voice-packs/"*.zip assets/audio/campaign/
           fi
-          echo "Preparing campaign audio for this source revision..."
-          if [[ "$CAMPAIGN_AUDIO_CACHE_HIT" != 'true' ]]; then
-            ./godot --headless --path . --script res://ci/collect_campaign_voices.gd -- "$RUNNER_TEMP/campaign-pages.json"
-            "$RUNNER_TEMP/campaign-voice-venv/bin/python" ci/render_campaign_voices.py "$RUNNER_TEMP/campaign-pages.json" "$RUNNER_TEMP/campaign-models" "$RUNNER_TEMP/campaign-pcm" "$RUNNER_TEMP/campaign-voice-packs" --workers 4
-          fi
-          # Never package old committed clips in place of regenerated ones.
-          test -s "$RUNNER_TEMP/campaign-voice-packs/goblin_contract-pl.zip"
-          test -s "$RUNNER_TEMP/campaign-voice-packs/goblin_contract-en.zip"
-          test -s "$RUNNER_TEMP/campaign-voice-packs/dwarf_bells-pl.zip"
-          test -s "$RUNNER_TEMP/campaign-voice-packs/dwarf_bells-en.zip"
-          rm -f assets/audio/campaign/*.zip
-          cp "$RUNNER_TEMP/campaign-voice-packs/"*.zip assets/audio/campaign/
           echo "Smoke-testing startup scene..."
           ./godot --headless --path . --quit-after 15 2>&1 | tee smoke.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Failed to load script|Cannot load script|Invalid call|Invalid access" smoke.log; then
@@ -194,6 +204,18 @@ jobs:
           ./godot --headless --path . --script res://ci/smoke_skins.gd 2>&1 | tee skins.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" skins.log; then exit 1; fi
           grep -q "Campaign skins PASSED" skins.log
+          ./godot --headless --path . --script res://ci/smoke_wardrobe_parity.gd 2>&1 | tee wardrobe-parity.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" wardrobe-parity.log; then exit 1; fi
+          grep -q "Wardrobe parity PASSED" wardrobe-parity.log
+          ./godot --headless --path . --script res://ci/smoke_voidborn_campaign.gd 2>&1 | tee voidborn-story.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" voidborn-story.log; then exit 1; fi
+          grep -q "Voidborn campaign PASSED" voidborn-story.log
+          ./godot --headless --path . --script res://ci/smoke_elf_campaign.gd 2>&1 | tee elf-story.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" elf-story.log; then exit 1; fi
+          grep -q "Elf campaign PASSED" elf-story.log
+          ./godot --headless --path . --script res://ci/smoke_convergence.gd 2>&1 | tee finale-story.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" finale-story.log; then exit 1; fi
+          grep -q "Convergence finale PASSED" finale-story.log
           ./godot --headless --path . --script res://ci/smoke_story_campaign.gd 2>&1 | tee story.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" story.log; then exit 1; fi
           grep -q "Story campaign PASSED" story.log
@@ -255,12 +277,12 @@ jobs:
           test "$GITHUB_REF" = 'refs/heads/preview/full-game-20261202'
           RELEASE_TAG="full-preview-${SHA:0:12}"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" build/vault-wars-preview.apk --clobber
+            echo "Release already exists; preserve the originally signed APK for this revision."
           else
             gh release create "$RELEASE_TAG" build/vault-wars-preview.apk \
               --target "$SHA" \
-              --title "Vault Wars Preview — Dragonforge Studio / krzych3d (${SHA:0:12})" \
-              --notes "Complete game from $SHA. Separate package com.krzych3d.goldrushmobile.preview; does not replace the original app or share its saves. Temporary preview signing key, not an upgrade or production release." \
+              --title "Vault Wars: Seven Gates Preview 0.5.0 — Dragonforge Studio / krzych3d (${SHA:0:12})" \
+              --notes "Complete game from $SHA. Separate package com.krzych3d.goldrushmobile.preview050; installs alongside the original game and earlier Previews with separate saves. Temporary preview signing key, not an upgrade or production release." \
               --prerelease
           fi
           gh release view "$RELEASE_TAG" --json url,assets

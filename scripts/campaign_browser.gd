@@ -122,6 +122,11 @@ func _stories() -> void:
 		_label(column, status, 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var button := _button(column, game.L10n.t(game.RACE_NAMES[value]), "ChooseCampaign%d" % value, select_campaign.bind(value))
 		button.disabled = indices.is_empty() or not unlocked
+	var finale := _button(self, story.copy("FINAŁ • TESTAMENT UMARŁYCH BOGÓW", "FINALE • TESTAMENT OF THE DEAD GODS"), "ChooseCampaignFinale", select_campaign.bind(4), true)
+	var final_index: int = story.index_for_id("convergence_table")
+	if not story.unlocked(game.account, final_index):
+		finale.text = story.copy("FINAŁ • UKOŃCZ CZTERY KRONIKI", "FINALE • FINISH ALL FOUR CHRONICLES")
+		finale.disabled = true
 
 func _frame_cover(art: TextureRect, portrait: AtlasTexture) -> void:
 	if art.size.x <= 0 or art.size.y <= 0:
@@ -157,7 +162,7 @@ func _chapters() -> void:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 12)
 	scroll.add_child(page)
-	var data: Dictionary = story.MISSIONS[chapter]
+	var data: Dictionary = story.chapter_data(game.account, chapter)
 	artwork = TextureRect.new()
 	artwork.name = "SelectedChapterArtwork"
 	artwork.texture = Maps.texture(chapter)
@@ -171,6 +176,8 @@ func _chapters() -> void:
 	_label(page, "★".repeat(rating) + "☆".repeat(3 - rating), 22)
 	var unlocked: bool = story.unlocked(game.account, chapter)
 	if unlocked:
+		if bool(data.get("finale", false)):
+			_label(page, story.copy("Misja finałowa jest darmowa i odpowiada na twoje wybory z kronik.", "The free finale responds to the choices made in your chronicles."), 19)
 		_label(page, story.localized(data["setting"]), 18)
 		_label(page, story.localized(data["objective"]), 21)
 		_label(page, story.localized(data["briefing"]), 18)

@@ -45,8 +45,9 @@ func supported() -> bool:
 func ad_availability() -> String:
 	return provider.availability if is_instance_valid(provider) and provider is Provider else "unavailable"
 
-func bind_duel_account(account) -> void:
+func bind_duel_account(account, old_selection: Dictionary = {}) -> void:
 	duel_account = account
+	wallet.migrate_inventory(account, old_selection)
 	settle_duel_payouts()
 
 func settle_duel_payouts() -> void:

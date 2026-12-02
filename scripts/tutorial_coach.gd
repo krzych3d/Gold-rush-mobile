@@ -24,8 +24,11 @@ var demo_actor: Dictionary = {}
 var mount: Control
 var panel: PanelContainer
 var progress: Label
+var progress_meter: ProgressBar
 var heading: Label
 var body: Label
+var body_scroll: ScrollContainer
+var step_hint: Label
 var next_button: Button
 var pause_button: Button
 var replay_button: Button
@@ -96,7 +99,7 @@ func _button(parent: Node, id: String, handler: Callable, primary: bool = false)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size.y = 48
 	parent.add_child(button)
-	Epic.button(button, primary, 18)
+	Epic.button(button, primary, 17)
 	button.pressed.connect(handler)
 	return button
 
@@ -123,20 +126,35 @@ func _build_panel() -> void:
 	panel.add_child(column)
 	var top := HBoxContainer.new()
 	column.add_child(top)
-	progress = _label(top, "TutorialProgress", 16)
+	progress = _label(top, "TutorialProgress", 15)
+	progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	progress.add_theme_color_override("font_color", Color("e6c982"))
 	var exit_button := _button(top, "TutorialLessons", exit_to_lessons)
 	exit_button.text = copy("Lekcje", "Lessons")
 	exit_button.size_flags_horizontal = Control.SIZE_FILL
-	exit_button.custom_minimum_size.x = 84
-	heading = _label(column, "TutorialHeading", 24)
-	Epic.heading(heading, 24)
-	var scroll := ScrollContainer.new()
-	scroll.name = "TutorialTextScroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size.y = 64
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	body = _label(scroll, "TutorialDescription", 18)
+	exit_button.custom_minimum_size.x = 106
+
+	progress_meter = ProgressBar.new()
+	progress_meter.name = "TutorialProgressMeter"
+	progress_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progress_meter.show_percentage = false
+	progress_meter.custom_minimum_size.y = 4
+	progress_meter.step = 1.0
+	progress_meter.add_theme_stylebox_override("background", _meter_style(Color("343241")))
+	progress_meter.add_theme_stylebox_override("fill", _meter_style(Color("dcb665")))
+	column.add_child(progress_meter)
+
+	heading = _label(column, "TutorialHeading", 23)
+	Epic.heading(heading, 23)
+	body_scroll = ScrollContainer.new()
+	body_scroll.name = "TutorialTextScroll"
+	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_scroll.custom_minimum_size.y = 52
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(body_scroll)
+	body = _label(body_scroll, "TutorialDescription", 18)
+	step_hint = _label(column, "TutorialNextAction", 16)
+	step_hint.add_theme_color_override("font_color", Color("fee6ab"))
 	var navigation := HBoxContainer.new()
 	navigation.add_theme_constant_override("separation", 6)
 	column.add_child(navigation)
@@ -145,18 +163,24 @@ func _build_panel() -> void:
 	replay_button = _button(navigation, "TutorialReplay", _replay)
 	replay_button.tooltip_text = copy("Powtórz bieżącą lekcję od początku.", "Restart the current lesson.")
 
+func _meter_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(2)
+	return style
+
 func _layout() -> void:
 	if not is_instance_valid(panel) or size.x < 1:
 		return
 	var safe: Rect2 = MobileLayout.safe_rect(self)
 	if safe.size.x > safe.size.y:
-		var width: float = minf(380.0, safe.size.x * 0.36)
+		var width: float = clampf(safe.size.x * 0.33, 310.0, 382.0)
 		panel.position = safe.position + Vector2(8, 8)
 		panel.size = Vector2(width - 16, safe.size.y - 16)
 		mount.position = safe.position + Vector2(width, 0)
 		mount.size = Vector2(safe.size.x - width, safe.size.y)
 	else:
-		var height: float = clampf(safe.size.y * 0.26, 248, 292)
+		var height: float = clampf(safe.size.y * 0.28, 252.0, 306.0)
 		panel.position = safe.position + Vector2(8, 8)
 		panel.size = Vector2(safe.size.x - 16, height)
 		mount.position = safe.position + Vector2(0, height + 16)
@@ -233,6 +257,7 @@ func _enter_step() -> void:
 	marker_before = _marker(str(data["action"]))
 	sandbox._refresh()
 	rebuild_language()
+	body_scroll.set_deferred("scroll_vertical", 0)
 	call_deferred("_reveal_target")
 
 func _marker(action: String) -> int:
@@ -338,18 +363,36 @@ func _reveal_target() -> void:
 func rebuild_language() -> void:
 	if not is_instance_valid(progress):
 		return
-	progress.text = copy("LEKCJA %d/%d • KROK %d/%d", "LESSON %d/%d • STEP %d/%d") % [chapter_index + 1, chapters.size(), step_index + 1, chapters[chapter_index]["steps"].size()]
+	var total_steps: int = chapters[chapter_index]["steps"].size()
+	var action: String = current_step()["action"]
+	progress.text = copy("LEKCJA %d/%d  ·  KROK %d/%d", "LESSON %d/%d  ·  STEP %d/%d") % [chapter_index + 1, chapters.size(), step_index + 1, total_steps]
+	progress_meter.max_value = total_steps
+	progress_meter.value = step_index + 1
 	heading.text = copy("Lekcja ukończona", "Lesson complete") if completed else Lessons.text(current_step()["title"])
-	body.text = copy("Możesz przejść do następnej lekcji, powtórzyć tę albo wrócić do listy. Złoto i EXP twojej gry pozostały bez zmian.", "Continue to the next lesson, repeat this one or return to the list. Your real match's gold and XP are unchanged.") if completed else Lessons.text(current_step()["body"])
-	if step_done and not completed:
-		body.text += "\n\n" + copy("Efekt pokazany. Kliknij Dalej, kiedy skończysz czytać.", "Example complete. Tap Next when you have finished reading.")
-	(find_child("TutorialLessons", true, false) as Button).text = copy("Lekcje", "Lessons")
+	body.text = copy("Możesz powtórzyć tę lekcję albo przejść dalej. Zapis gry pozostał bez zmian.", "Repeat this lesson or continue. Your game save has not changed.") if completed else Lessons.text(current_step()["body"])
+	var lessons_button := find_child("TutorialLessons", true, false) as Button
+	lessons_button.text = copy("Lekcje", "Lessons")
 	next_button.text = copy("Następna", "Next lesson") if completed and chapter_index + 1 < chapters.size() else copy("Zakończ", "Finish") if completed else copy("Dalej", "Next")
-	next_button.disabled = not completed and current_step()["action"] != "next" and not step_done
+	var can_continue: bool = completed or action == "next" or step_done
+	var can_pause: bool = simulation_running and not step_done
+	next_button.disabled = not can_continue
+	next_button.visible = can_continue
 	pause_button.text = copy("Wznów", "Resume") if paused else copy("Pauza", "Pause")
-	pause_button.disabled = not simulation_running or step_done
+	pause_button.disabled = not can_pause
+	pause_button.visible = can_pause
+	if completed:
+		step_hint.text = copy("Dobra robota!", "Lesson finished!")
+	elif step_done:
+		step_hint.text = copy("Przykład zakończony. Możesz iść dalej.", "Example finished. You can continue.")
+	elif action == "observe":
+		step_hint.text = copy("Pokaz wstrzymany", "Example paused") if paused else copy("Obserwuj podświetlone miejsce.", "Watch the highlighted area.")
+	elif action == "next":
+		step_hint.text = copy("Czytaj we własnym tempie.", "Read at your own pace.")
+	else:
+		step_hint.text = copy("Twój ruch: stuknij przycisk w złotej ramce.", "Your move: tap the gold-outlined button.")
 	replay_button.text = copy("Powtórz", "Repeat")
-	for button in [next_button, pause_button, replay_button]:
+	replay_button.tooltip_text = copy("Powtórz bieżącą lekcję od początku.", "Restart the current lesson.")
+	for button in [lessons_button, next_button, pause_button, replay_button]:
 		Epic._fit_button(button)
 	sandbox._refresh()
 

@@ -1,5 +1,5 @@
 extends Control
-## Dwarven story episodes. UI is modal; simulation is owned by game.gd.
+## Racial chronicle registry and modal story UI; game.gd owns the simulation.
 const Epic = preload("res://scripts/epic_theme.gd")
 const Battlefields = preload("res://scripts/battlefields.gd")
 const CampaignMaps = preload("res://scripts/campaign_maps.gd")
@@ -133,7 +133,8 @@ It is his own voice, coming from the metal. Borin pulls the coin away from his b
 
 At the exit they find four crests and the space where a fifth was carefully chiselled away. One sentence survives below: ‘The first debt remains unpaid.’ Thorgar takes a fragment to the mint. For the first time he wants to read a document he once merely signed."""]}
 ]
-const MISSIONS = FIRST_CHAPTERS + preload("res://scripts/dwarf_chapters.gd").MISSIONS + preload("res://scripts/goblin_chapters.gd").MISSIONS + preload("res://scripts/goblin_market_chapter.gd").MISSIONS + preload("res://scripts/goblin_finale_chapters.gd").MISSIONS
+const Convergence = preload("res://scripts/convergence_chapter.gd")
+const MISSIONS = FIRST_CHAPTERS + preload("res://scripts/dwarf_chapters.gd").MISSIONS + preload("res://scripts/goblin_chapters.gd").MISSIONS + preload("res://scripts/goblin_market_chapter.gd").MISSIONS + preload("res://scripts/goblin_finale_chapters.gd").MISSIONS + preload("res://scripts/voidborn_chapters.gd").MISSIONS + preload("res://scripts/elf_chapters.gd").MISSIONS + preload("res://scripts/convergence_chapter.gd").MISSIONS
 var game
 var mode := "menu"
 var index := 0
@@ -147,34 +148,46 @@ static func localized(pair: Array) -> String:
 	return str(pair[0] if L10n.language == "pl" else pair[1])
 
 static func campaign_name(race: int) -> String:
+	if race == 4: return copy("FINAŁ • TESTAMENT UMARŁYCH BOGÓW", "FINALE • TESTAMENT OF THE DEAD GODS")
+	if race == 2: return copy("ELFY • NOC, KTÓRA NIE MA ŚWITU", "ELVES • NIGHT WITHOUT DAWN")
+	if race == 3: return copy("VOIDBORN • SIEDEM BRAM ZAPOMNIENIA", "VOIDBORN • SEVEN GATES OF OBLIVION")
 	return copy("GOBLINY • ZŁODZIEJE PRZEZNACZENIA", "GOBLINS • THIEVES OF FATE") if race == 1 else copy("KRASNOLUDY • DZIEDZICTWO KRWI", "DWARVES • LEGACY OF BLOOD")
+
+static func book_for(index: int) -> int:
+	if index < 0 or index >= MISSIONS.size(): return -1
+	return int(MISSIONS[index].get("book", MISSIONS[index]["race"]))
+
+static func chapter_data(profile, index: int) -> Dictionary:
+	if index < 0 or index >= MISSIONS.size(): return {}
+	var data: Dictionary = MISSIONS[index]
+	return Convergence.resolve(profile.campaign_choices) if profile != null and bool(data.get("finale", false)) else data
 
 static func indices_for_race(race: int) -> Array:
 	var indices: Array = []
 	for i in MISSIONS.size():
-		if int(MISSIONS[i]["race"]) == race: indices.append(i)
+		if book_for(i) == race: indices.append(i)
 	return indices
 
 static func next_chapter_index(index: int) -> int:
 	if index < 0 or index >= MISSIONS.size(): return -1
-	var indices: Array = indices_for_race(int(MISSIONS[index]["race"]))
+	var indices: Array = indices_for_race(book_for(index))
 	var location: int = indices.find(index) + 1
 	return int(indices[location]) if location < indices.size() else -1
 
 static func continue_index(profile, race: int = -1) -> int:
 	var remembered: int = index_for_id(profile.campaign_last_mission)
-	var preferred: int = race if race >= 0 else int(MISSIONS[remembered]["race"]) if remembered >= 0 else 0
+	var preferred: int = race if race >= 0 else book_for(remembered) if remembered >= 0 else 0
 	for i in indices_for_race(preferred):
 		if unlocked(profile, i) and str(MISSIONS[i]["id"]) not in profile.campaign_completed: return i
 	if race < 0:
 		for i in MISSIONS.size():
 			if unlocked(profile, i) and str(MISSIONS[i]["id"]) not in profile.campaign_completed: return i
-	return remembered if remembered >= 0 and int(MISSIONS[remembered]["race"]) == preferred and unlocked(profile, remembered) else int(indices_for_race(preferred)[0]) if not indices_for_race(preferred).is_empty() else -1
+	return remembered if remembered >= 0 and book_for(remembered) == preferred and unlocked(profile, remembered) else int(indices_for_race(preferred)[0]) if not indices_for_race(preferred).is_empty() else -1
 
 static func chapter_number(mission_index: int) -> int:
 	var number := 0
 	for i in range(mission_index + 1):
-		if MISSIONS[i]["race"] == MISSIONS[mission_index]["race"]: number += 1
+		if book_for(i) == book_for(mission_index): number += 1
 	return number
 
 static func index_for_id(id: String) -> int:
@@ -186,6 +199,7 @@ static func unlocked(profile, mission_index: int) -> bool:
 	if mission_index < 0 or mission_index >= MISSIONS.size():
 		return false
 	var mission: Dictionary = MISSIONS[mission_index]
+	if bool(mission.get("finale", false)): return Convergence.available(profile.campaign_completed)
 	return profile.race_unlocked(int(mission["race"])) and profile.level() >= int(mission["level"]) and (str(mission["requires"]).is_empty() or profile.campaign_completed.has(str(mission["requires"])))
 
 static func hazard_lane(mission_index: int, wave: int) -> int:
@@ -235,7 +249,7 @@ func _ready() -> void:
 	if mode == "menu":
 		chronicle_hint = _label(stack, copy("KRONIKI RAS • WYBIERZ OPOWIEŚĆ", "RACIAL CHRONICLES • CHOOSE A STORY"), 17, true)
 	else:
-		_label(stack, campaign_name(int(MISSIONS[index]["race"])), 17, true)
+		_label(stack, campaign_name(book_for(index)), 17, true)
 	body = BoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
@@ -280,7 +294,7 @@ func _build_chronicle(stack: VBoxContainer) -> void:
 	_button(stack, copy("WRÓĆ DO MENU", "BACK TO MENU"), game._close_campaign_overlay)
 
 func _build_dialogue(stack: VBoxContainer) -> void:
-	var data: Dictionary = MISSIONS[index]
+	var data: Dictionary = chapter_data(game.account, index)
 	dialogue_voice = Voice.new()
 	dialogue_voice.name = "StoryVoice"
 	dialogue_voice.soundtrack = game.menu_music
@@ -329,6 +343,9 @@ func _build_dialogue(stack: VBoxContainer) -> void:
 	text_label.add_theme_constant_override("shadow_offset_y", 2)
 	page_column.add_child(text_label)
 	var text: String = localized(data[mode]) if mode in ["intro", "mid"] else localized(data["outro"]) if won else copy("Przysięga pozostała niespełniona. Zmień rozstawienie obrony i zachowaj rezerwę złota.", "The oath remains unfulfilled. Reposition your defences and keep gold in reserve.")
+	if mode == "result" and won and bool(data.get("finale", false)) and game.wave == 1 and game.campaign_choice_pending:
+		# A perfect first wave must not skip the confession just before the choice.
+		text = localized(data["mid"]) + "\n\n" + text
 	if mode == "result" and won and not game.campaign_choice_pending:
 		for choice in data.get("choices", []):
 			if game.account.campaign_choices.get(str(data.get("decision", "")), "") == choice["id"]:
@@ -402,7 +419,7 @@ func _star_goals(data: Dictionary) -> String:
 	return copy("★ Wykonaj cel.\n★★ Zachowaj połowę początkowego złota.\n★★★ ", "★ Complete the objective.\n★★ Keep half your starting gold.\n★★★ ") + third
 
 func _update_page(read_aloud: bool = true) -> void:
-	var data: Dictionary = MISSIONS[index]
+	var data: Dictionary = chapter_data(game.account, index)
 	if context_open:
 		dialogue_voice.silence()
 		voice_button.hide()
@@ -446,10 +463,14 @@ func _update_page(read_aloud: bool = true) -> void:
 func _update_voice(data: Dictionary, read_aloud: bool) -> void:
 	var text := pages_text[page]
 	if mode == "intro":
+		# The finale presents build-specific clues in text; the narrator
+		# reads the stable introduction/briefing rather than requiring 27
+		# separate versions of the same voiced pages.
+		var voice_copy: Dictionary = MISSIONS[index] if bool(data.get("finale", false)) else data
 		if page == 0:
-			text = localized(data["recap"])
+			text = localized(voice_copy["recap"])
 		elif page == pages_text.size() - 1:
-			text = localized(data["briefing"])
+			text = localized(voice_copy["briefing"])
 	if mode == "result" and (not won or (summary_page >= 0 and page >= summary_page)):
 		text = ""
 	voice_button.visible = not text.is_empty()
@@ -463,7 +484,7 @@ func _update_voice(data: Dictionary, read_aloud: bool) -> void:
 func _toggle_voice() -> void:
 	game.presentation.campaign_voices = not game.presentation.campaign_voices
 	game.presentation.save()
-	_update_voice(MISSIONS[index], true)
+	_update_voice(chapter_data(game.account, index), true)
 
 func _skip_dialogue() -> void:
 	if not is_inside_tree() or context_open or not skip_dialogue.visible:
@@ -527,6 +548,26 @@ func _recap_text(data: Dictionary) -> String:
 			recap += "\n\n" + copy("Otworzyłeś bramy: uratowani strażnicy przysłali trzech obrońców, lecz twierdza zdążyła wzmocnić króla.", "You opened the gates: rescued guards sent three defenders, but the fortress had time to strengthen the king.")
 		elif choice == "hidden":
 			recap += "\n\n" + copy("Ukryłeś rodziny: Borin przeprowadził je bez ostrzegania twierdzy. Król ma mniej sił, ale brak dodatkowych obrońców.", "You hid the families: Borin moved them without warning the fortress. The king is weaker, but you have no extra defenders.")
+	if str(data["id"]) == "elf_vigil":
+		match str(game.account.campaign_choices.get("elf_eternity", "")):
+			"give_years": recap += "\n\n" + copy("Po zwrocie lat rodziny zaopatrzyły Gaj. Zaczynasz z dodatkowym 120 złota.", "After the years were returned, families supplied the Grove. You start with 120 extra gold.")
+			"keep_ward": recap += "\n\n" + copy("Masz jeszcze jedną zimę ze swoją strażą. Wartowniczka już pilnuje pierwszego ognia na linii 2.", "You have one more winter with your company. A warden already protects the first flame on lane 2.")
+	if str(data["id"]) == "elf_white_grove":
+		match str(game.account.campaign_choices.get("elf_wedding", "")):
+			"carry_name": recap += "\n\n" + copy("Narzeczona zna przejście. Twoi płatni tragarze maszerują o 20% szybciej.", "The bride's partner knows a way through. Your hired carriers move 20% faster.")
+			"leave_name": recap += "\n\n" + copy("Nie podałeś imienia. Korzenie nie rozpoznały drogi; wróg nie ma strażnika na linii 2.", "You withheld the name. The roots could not identify the path; the enemy has no initial guard on lane 2.")
+	if str(data["id"]) == "void_ferry":
+		match str(game.account.campaign_choices.get("void_last_witness", "")):
+			"keep_listening": recap += "\n\n" + copy("Po twoim wyborze słychać rodziny zza rzeki. Przy tej przeprawie każda ocalana grupa rusza 4 sekundy wcześniej.", "Since your decision, families can be heard across the river. Each group sets out 4 seconds earlier on this crossing.")
+			"bring_witness": recap += "\n\n" + copy("Po twoim powrocie Ka'Zareth prowadzi rodziny osobiście. Każda ocalana grupa ma 135 PŻ zamiast 110.", "Since your return, Ka'Zareth guides the families himself. Each escorted group has 135 HP instead of 110.")
+	if str(data["id"]) == "void_old_uniform":
+		match str(game.account.campaign_choices.get("goblin_last_thread", "")):
+			"rikk_pays": recap += "\n\n" + copy("Nix przysłała mapę piątego brzegu, ocalałą dzięki Rikkowi. Przewodniczka trzyma środkową linię jako dodatkowa obrończyni.", "Nix sent the map of the fifth shore that Rikk saved. A guide holds the middle lane as an extra defender.")
+			"break_ledger": recap += "\n\n" + copy("Rikk przysłał pustą blaszkę z rozbitej księgi. Pokazuje, jak obejść urząd; dawny oddział traci 120 początkowego złota.", "Rikk sent the blank plate from the broken ledger. It reveals a way round the customs house; the old company loses 120 starting gold.")
+	if str(data["id"]) == "void_last_shore":
+		match str(game.account.campaign_choices.get("void_keepsake", "")):
+			"doors": recap += "\n\n" + copy("Zabrałeś progi. Dwie osoby z ocalałych domów bronią linii 2 i 3.", "You took the thresholds. Two people from the sheltered homes defend lanes 2 and 3.")
+			"names": recap += "\n\n" + copy("Zabrałeś imiona. Poborca stracił 100 PŻ, a jego początkowa siła wynosi 240 PŻ.", "You took the names. The Collector lost 100 HP and starts with 240 HP.")
 	return recap
 
 func _label(parent: Node, value: String, font_size: int, heading: bool = false) -> Label:

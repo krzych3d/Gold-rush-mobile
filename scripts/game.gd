@@ -192,6 +192,8 @@ var trap_card_cache: Dictionary = {}
 var unit_card_cache: Dictionary = {}
 var ability_card_cache: Dictionary = {}
 const ABILITY_ART: Texture2D = preload("res://assets/epic/story/abilities.webp")
+const BOWL_ART: Texture2D = preload("res://assets/epic/story/gate_bowl.svg")
+const PRINT_ART: Texture2D = preload("res://assets/epic/story/gate_print.svg")
 const MEMORY_STONE_ART: Texture2D = preload("res://assets/epic/story/memory_stone.png")
 const TRAINING_ART: Texture2D = preload("res://assets/epic/story/training_monument.tres")
 var fallen_actors: Array = []
@@ -232,7 +234,7 @@ func _ready() -> void:
 	if reward_ads == null:
 		reward_ads = get_node_or_null("/root/RewardedAds")
 	if is_instance_valid(reward_ads):
-		reward_ads.bind_duel_account(account)
+		reward_ads.bind_duel_account(account, wardrobe.selected)
 	if get_tree().has_meta(PENDING_REWARD_META):
 		var pending = get_tree().get_meta(PENDING_REWARD_META)
 		if pending is Dictionary and int(pending.get("after_xp", -1)) == account.total_xp:
@@ -595,7 +597,7 @@ func _start_campaign(index: int) -> void:
 	if phase != "SELECT" or not StoryCampaign.unlocked(account, index):
 		return
 	_close_campaign_overlay()
-	var mission: Dictionary = StoryCampaign.MISSIONS[index]
+	var mission: Dictionary = StoryCampaign.chapter_data(account, index)
 	campaign_index = index
 	account.remember_campaign(str(mission["id"]))
 	campaign_delivered = 0
@@ -630,7 +632,17 @@ func _campaign_hud() -> String:
 	var data: Dictionary = StoryCampaign.MISSIONS[campaign_index]
 	if campaign_state != null:
 		var status: String = StoryCampaign.copy("Fala %d/%d", "Wave %d/%d") % [wave, int(data["waves"])]
+		if campaign_state.convergence != null:
+			return status + " • " + campaign_state.convergence.hud(L10n.language == "pl")
+		if campaign_state.elf != null:
+			var hints: String = campaign_state.elf.goal_hud(self)
+			if not hints.is_empty(): return status + hints
 		match campaign_state.rule():
+			"witnesses":
+				var missing := PackedStringArray()
+				for path in 3:
+					if campaign_state.needs_witness(path): missing.append(str(path + 1))
+				return status + StoryCampaign.copy(" • Odciski %d/3 • brakuje: %s", " • Prints %d/3 • missing: %s") % [campaign_state.witness_count(), ", ".join(missing) if not missing.is_empty() else "✓"]
 			"treasury":
 				return status + StoryCampaign.copy(" • Skarbiec %d/%d • czas %.0f s", " • Treasury %d/%d • time %.0f s") % [campaign_delivered, int(data["target"]), campaign_state.battle_seconds]
 			"heist":
@@ -640,6 +652,9 @@ func _campaign_hud() -> String:
 			"undying":
 				return status + StoryCampaign.copy(" • Powroty: %d • powracający mają 60%% PŻ", " • Returns: %d • risen bodies have 60%% HP") % campaign_state.rebirths
 			"escort":
+				if bool(data.get("elf_wedding", false)):
+					var noise: int = campaign_state.elf.lure_count(self) if phase == "PREP" else campaign_state.elf.decoys
+					return status + StoryCampaign.copy(" • Orszaki %d/%d • przynęty: %d/2 • rozejm: linia 2", " • Processions %d/%d • decoys: %d/2 • truce: lane 2") % [campaign_state.rescued, int(data["target"]), noise]
 				return status + StoryCampaign.copy(" • Ocaleni %d/%d • eskorta: %d", " • Saved %d/%d • escort lane: %d") % [campaign_state.rescued, int(data["target"]), campaign_state.boss_lane(wave) + 1]
 			"debt":
 				return status + StoryCampaign.copy(" • Tylko linia 2 • Pamięć %d/%d • wróg +%d%% PŻ", " • Only lane 2 • Memory %d/%d • enemy +%d%% HP") % [campaign_delivered, int(data["target"]), roundi((campaign_state.enemy_multiplier() - 1.0) * 100)]
@@ -651,6 +666,12 @@ func _campaign_hud() -> String:
 					boss += StoryCampaign.copy(" • Zagrożenie: %d", " • Danger: %d") % [campaign_state.danger_lane(wave) + 1]
 				if bool(data.get("ancestors", false)):
 					boss += StoryCampaign.copy(" • Powróci %d/4", " • %d/4 will return") % campaign_state.next_ancestors.size()
+				if bool(data.get("elf_sun", false)):
+					boss += [StoryCampaign.copy(" • Świt", " • Dawn"), StoryCampaign.copy(" • Południe: żar na linii 2", " • Noon: heat on lane 2"), StoryCampaign.copy(" • Zmierzch", " • Dusk")][campaign_state.elf.solar_phase(wave)]
+				if data.has("rewind_at"):
+					boss += StoryCampaign.copy(" • Czas cofnięty", " • Time rewound") if campaign_state.clock_rewound else StoryCampaign.copy(" • Cofnięcie po 8 s", " • Rewind at 8 s")
+				if bool(data.get("vanishing_roads", false)):
+					boss += StoryCampaign.copy(" • Otwarte: ", " • Open: ") + ("1,2,3" if wave == 1 else "2,3" if wave == 2 else "3")
 				return status + boss
 	if int(data["target"]) > 0:
 		return StoryCampaign.copy("Pamięć %d/%d • fala %d/%d • szczelina: %d", "Memory %d/%d • wave %d/%d • fissure: %d") % [
@@ -665,7 +686,7 @@ func _finish_campaign(won: bool) -> void:
 	campaign_won = won
 	account_reward = {}
 	if won:
-		var mission: Dictionary = StoryCampaign.MISSIONS[campaign_index]
+		var mission: Dictionary = StoryCampaign.chapter_data(account, campaign_index)
 		campaign_choice_pending = not str(mission.get("decision", "")).is_empty() and not account.campaign_choices.has(str(mission.get("decision", "")))
 		if not campaign_choice_pending:
 			_save_campaign_victory()
@@ -673,7 +694,7 @@ func _finish_campaign(won: bool) -> void:
 
 func _save_campaign_victory(choice: String = "") -> void:
 	campaign_unsaved_choice = choice
-	var mission: Dictionary = StoryCampaign.MISSIONS[campaign_index]
+	var mission: Dictionary = StoryCampaign.chapter_data(account, campaign_index)
 	var key: String = str(mission.get("decision", ""))
 	var value: String = str(account.campaign_choices.get(key, choice))
 	account_reward = account.claim_campaign(str(mission["id"]), account_finished_waves + (1 if account_wave_active else 0), account_battle_seconds,
@@ -683,7 +704,7 @@ func _choose_campaign_ending(choice: String) -> void:
 	if not campaign_choice_pending or not campaign_won:
 		return
 	var valid := false
-	for option in StoryCampaign.MISSIONS[campaign_index].get("choices", []):
+	for option in StoryCampaign.chapter_data(account, campaign_index).get("choices", []):
 		if option["id"] == choice:
 			valid = true
 	if not valid:
@@ -721,7 +742,7 @@ func _retry_campaign() -> void:
 
 func _return_to_campaign() -> void:
 	if campaign_index >= 0:
-		get_tree().set_meta("vault_wars_chronicle_race", int(StoryCampaign.MISSIONS[campaign_index]["race"]))
+		get_tree().set_meta("vault_wars_chronicle_race", StoryCampaign.book_for(campaign_index))
 	get_tree().set_meta(CAMPAIGN_MENU_META, true)
 	get_tree().reload_current_scene()
 
@@ -1018,7 +1039,11 @@ func side_bank(side: int) -> int:
 func side_ability(side: int) -> bool:
 	return ability_used if side == 0 else bot_ability_used
 
+func _campaign_silence(side: int) -> bool:
+	return side == 0 and campaign_index >= 0 and campaign_state != null and bool(campaign_state.mission.get("silent_ability", false))
+
 func activate_ability(side: int, reserve: int = 0) -> bool:
+	if _campaign_silence(side): return false
 	if not _tutorial_allows("ability"):
 		return false
 	if phase != "PREP" or side_ability(side) or gold[side] < ABILITY_COST + reserve:
@@ -1116,7 +1141,7 @@ func _buy_guard() -> void:
 	_refresh()
 
 func _campaign_lane_open(path: int) -> bool:
-	return campaign_index < 0 or campaign_state == null or campaign_state.lane_open(path)
+	return campaign_index < 0 or campaign_state == null or campaign_state.lane_open(path, wave)
 
 func purchase_guard(side: int, path: int, reserve: int = 0) -> bool:
 	if not _campaign_lane_open(path): return false
@@ -1278,7 +1303,10 @@ func purchase_trap(side: int, path: int, kind: int, reserve: int = 0) -> bool:
 		slot += 1
 	_spend_gold(side, TRAP_COSTS[kind])
 	_check_vaults()
-	traps[side].append({"lane": path, "kind": kind, "charges": TRAP_CHARGES[kind],
+	var charges: int = TRAP_CHARGES[kind]
+	if side == 0 and kind == 1 and campaign_index >= 0 and campaign_state != null and bool(campaign_state.mission.get("changed_tools", false)):
+		charges += 1
+	traps[side].append({"lane": path, "kind": kind, "charges": charges,
 		"slot": slot, "cooldown": 0.0, "fire_time": 0.0})
 	return true
 
@@ -1300,7 +1328,7 @@ func weakest_lane(side: int) -> int:
 	var best: int = int(campaign_state.mission["lanes"][0]) if campaign_index >= 0 and campaign_state != null and campaign_state.mission.has("lanes") else rng.randi_range(0, 2)
 	for path in 3:
 		if not _campaign_lane_open(path): continue
-		if lane_defense(side, path) < lane_defense(side, best):
+		if not _campaign_lane_open(best) or lane_defense(side, path) < lane_defense(side, best):
 			best = path
 	return best
 
@@ -1838,6 +1866,8 @@ func _navigate_back() -> void:
 		_close_how_to_play()
 	elif selection_layer != null:
 		_back_from_race_selection()
+	elif is_instance_valid(main_menu_overlay) and main_menu_overlay.close_home_more():
+		return
 	elif is_instance_valid(battle_shell) and battle_shell.landscape and battle_shell.drawer_open and phase in ["PREP", "ATTACK"]:
 		battle_shell.set_drawer_open(false)
 	elif menu_confirmation != null:
@@ -1876,7 +1906,7 @@ func _end_wave() -> void:
 		return
 	last_wave_summary = wave_ledger.finish(gold_before_interest, interest_last, pressure, gold)
 	if campaign_index >= 0:
-		var mission: Dictionary = StoryCampaign.MISSIONS[campaign_index]
+		var mission: Dictionary = StoryCampaign.chapter_data(account, campaign_index)
 		var target: int = int(mission["target"])
 		var final_wave: bool = wave >= int(mission["waves"])
 		var reached: bool = campaign_state.victory(campaign_delivered, wave) if campaign_state != null else (target > 0 and campaign_delivered >= target) or (target == 0 and final_wave)
@@ -1887,6 +1917,12 @@ func _end_wave() -> void:
 			_finish_campaign(false)
 			return
 	wave += 1
+	if campaign_index >= 0 and campaign_state != null: campaign_state.close_lost_roads(self)
+	if not _campaign_lane_open(lane):
+		for path in 3:
+			if _campaign_lane_open(path):
+				lane = path
+				break
 	ability_used = false
 	bot_ability_used = false
 	phase = "PREP"
@@ -1940,7 +1976,7 @@ func _refresh() -> void:
 		trap_card.disabled = not available_trap
 		trap_card.modulate = Color.WHITE
 	guard_button.disabled = phase != "PREP" or gold[0] < GUARD_COST or guards_in_lane >= 3
-	ability_button.disabled = phase != "PREP" or ability_used or gold[0] < ABILITY_COST or (selected_race == 0 and guard_count(0) == 0)
+	ability_button.disabled = _campaign_silence(0) or phase != "PREP" or ability_used or gold[0] < ABILITY_COST or (selected_race == 0 and guard_count(0) == 0)
 	ability_button.text = L10n.t("✦ %s  •  120 GOLD") % L10n.t(ABILITY_NAMES[selected_race]) if not ability_used else L10n.t("✓ %s ACTIVE") % L10n.t(ABILITY_NAMES[selected_race])
 	if original_png_ui and _race_has_illustrated_asset("ability"):
 		ability_button.text = ""
@@ -2016,6 +2052,8 @@ func _campaign_speed_factor(path: int) -> float:
 	var factor: float = campaign_path_speed[path] if campaign_map_art else 1.0
 	if campaign_index >= 0 and campaign_state != null and campaign_state.rule() == "siege" and path == campaign_state.danger_lane(wave):
 		factor *= 0.55
+	if campaign_index >= 0 and campaign_state != null and campaign_state.elf != null and path == campaign_state.elf.flood_lane(wave):
+		factor *= 0.62
 	return factor * StoryCampaign.speed_factor(campaign_index, wave, path)
 
 func _point(path: int, progress: float, side: int) -> Vector2:
@@ -2616,7 +2654,8 @@ func _draw_arena() -> void:
 	# The battlefield is now one high-detail painting. Never draw the old
 	# geometric river, bridges, trees, roads or duplicate castles over it.
 	var world_size: Vector2 = _battlefield_world_size()
-	arena.draw_texture_rect(epic_battlefield_texture, Rect2(-world_size * 0.5, world_size), false)
+	var board_tint: Color = campaign_state.elf.board_tint(wave) if campaign_index >= 0 and campaign_state != null and campaign_state.elf != null else Color.WHITE
+	arena.draw_texture_rect(epic_battlefield_texture, Rect2(-world_size * 0.5, world_size), false, board_tint)
 	_draw_campaign_marks()
 	var fissure: int = StoryCampaign.hazard_lane(campaign_index, wave)
 	if fissure >= 0:
@@ -2794,7 +2833,7 @@ func _draw_arena() -> void:
 			arena.draw_arc(p + Vector2(0, 6), 36.0, 0, TAU, 24, Color("89efdc", 0.85), 3.0 / camera_zoom)
 		if bool(data.get("campaign_artifact", false)):
 			var badge := Vector2(28, 28) / camera_zoom
-			arena.draw_texture_rect(MEMORY_STONE_ART, Rect2(p + Vector2(-badge.x * 0.5, -art_size.y * 0.88 - badge.y - 8.0 / camera_zoom), badge), false)
+			arena.draw_texture_rect(_campaign_artifact_texture(), Rect2(p + Vector2(-badge.x * 0.5, -art_size.y * 0.88 - badge.y - 8.0 / camera_zoom), badge), false)
 		if bool(data.get("campaign_boss", false)) or bool(data.get("campaign_refugee", false)):
 			arena.draw_arc(p + Vector2(0, 4), 40.0, 0, TAU, 24, Color("ffd781") if bool(data.get("campaign_boss", false)) else Color("8bfff1"), 4.0)
 		if actor["guard"] and float(data.get("shield", 0.0)) > 0.0:
@@ -2941,9 +2980,27 @@ func _draw_deposit_effect(p: Vector2, age: float, amount: int) -> void:
 		var location := p + Vector2(cos(angle) * spread, -64.0 - t * 26.0 + sin(angle) * 10.0)
 		arena.draw_circle(location, 2.8 + minf(float(amount) / 180.0, 2.0), Color("ffd56a", alpha))
 
+func _campaign_artifact_texture() -> Texture2D:
+	return BOWL_ART if campaign_state != null and str(campaign_state.mission.get("id", "")) == "void_bowl" else MEMORY_STONE_ART
+
 func _draw_campaign_marks() -> void:
 	if campaign_index < 0 or campaign_state == null:
 		return
+	if campaign_state.elf != null: _draw_elf_marks()
+	if campaign_state.rule() == "witnesses":
+		# Three small, fixed-cost stamps by the landing stages. A delivered
+		# print turns jade; the HUD also lists missing lanes for colourblind play.
+		var size_px := Vector2(26, 28) / camera_zoom
+		for road in 3:
+			var landing := _point(road, 0.18, 0) - Vector2(size_px.x * 0.5, size_px.y * 1.15)
+			var ink := Color(0.52, 0.50, 0.55, 0.85) if campaign_state.needs_witness(road) else Color.WHITE
+			arena.draw_texture_rect(PRINT_ART, Rect2(landing, size_px), false, ink)
+	if bool(campaign_state.mission.get("vanishing_roads", false)):
+		for path in 2:
+			if campaign_state.lane_open(path, wave): continue
+			var erased := PackedVector2Array()
+			for step in 13: erased.append(_point(path, float(step) / 12.0, 0))
+			arena.draw_polyline(erased, Color(0.06, 0.02, 0.12, 0.85), 70.0, true)
 	var warning: int = campaign_state.danger_lane(wave)
 	var heist: bool = campaign_state.rule() == "heist"
 	var marked: int = campaign_state.artifact_lane(wave) if heist else campaign_state.boss_lane(wave)
@@ -2959,11 +3016,40 @@ func _draw_campaign_marks() -> void:
 		if heist and campaign_state.artifact_state == "vault":
 			var marker: Vector2 = _point(path, 0.96, 0)
 			var item_size := Vector2(36, 36) / camera_zoom
-			arena.draw_texture_rect(MEMORY_STONE_ART, Rect2(marker - item_size * Vector2(0.5, 1.0), item_size), false)
+			arena.draw_texture_rect(_campaign_artifact_texture(), Rect2(marker - item_size * Vector2(0.5, 1.0), item_size), false)
 		if path == warning and campaign_state.rule() == "collapse":
 			for step in range(2, 23, 3):
 				var p: Vector2 = points[step]
 				arena.draw_line(p + Vector2(-12, -18), p + Vector2(12, 18), Color("261322", 0.80), 8.0, true)
+
+func _draw_elf_marks() -> void:
+	var trial = campaign_state.elf
+	var mission: Dictionary = campaign_state.mission
+	var road: int = trial.vigil_lane(wave)
+	if road >= 0:
+		var fire_at := _point(road, 0.28, 0)
+		var pulse: float = 1.0 if presentation.reduced_motion else 0.86 + 0.14 * sin(visual_time * 4.0)
+		arena.draw_circle(fire_at, 30, Color(0.94, 0.47, 0.13, 0.22 * pulse))
+		arena.draw_arc(fire_at, 22, 0, TAU, 22, Color(1.0, 0.78, 0.32, 0.86), 3.0, true)
+		arena.draw_colored_polygon(PackedVector2Array([fire_at + Vector2(0, -21), fire_at + Vector2(10, -5), fire_at + Vector2(0, 9), fire_at + Vector2(-10, -5)]), Color(1.0, 0.79, 0.38, pulse))
+	if campaign_state.rule() == "elf_runes":
+		# The three stones look identical: art never spoils the answer.
+		for path in 3:
+			var mark := _point(path, trial.RUNE_POSITION, 0)
+			arena.draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -23), mark + Vector2(17, 0), mark + Vector2(0, 14), mark + Vector2(-17, 0)]), Color("29495c"))
+			arena.draw_arc(mark - Vector2(0, 4), 14, 0, TAU, 17, Color("c9e6d3"), 2.0, true)
+	road = trial.flood_lane(wave)
+	if road >= 0:
+		var water := PackedVector2Array()
+		for step in 13: water.append(_point(road, float(step) / 12.0, 0))
+		arena.draw_polyline(water, Color(0.12, 0.49, 0.89, 0.41), 89.0, true)
+		arena.draw_polyline(water, Color(0.58, 0.84, 0.99, 0.64), 5.0, true)
+	elif bool(mission.get("elf_wedding", false)) or (bool(mission.get("elf_sun", false)) and trial.solar_phase(wave) == 1 and not campaign_state.boss_defeated):
+		var vows := PackedVector2Array()
+		var start: float = trial.MIDDAY_FROM if bool(mission.get("elf_sun", false)) else 0.0
+		for step in 13: vows.append(_point(1, lerpf(start, 1.0, float(step) / 12.0), 0))
+		var color := Color(0.98, 0.55, 0.24, 0.32) if start > 0 else Color(0.58, 0.96, 0.83, 0.26)
+		arena.draw_polyline(vows, color, 48.0, true)
 
 func _draw_minimap() -> void:
 	# Fixed screen-space overview, independent from the scrolling battlefield.

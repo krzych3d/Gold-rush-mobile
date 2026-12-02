@@ -7,11 +7,13 @@ const DUEL_WIN_REWARD := 10
 const DUEL_LOSS_REWARD := 5
 const MAX_BALANCE := 1000000000
 const HISTORY_LIMIT := 256
+const INVENTORY_POLICY := 1
 var config_path := "user://account_wallet.cfg"
 var balance := 0
 var rewarded_matches := PackedStringArray()
 var duel_rewards: Dictionary = {}
 var owned_skins := PackedStringArray()
+var inventory_policy := 0
 var primary_valid := false
 var load_failed := false
 
@@ -30,6 +32,8 @@ func _load_file(path: String) -> bool:
 	var claims = config.get_value("wallet", "rewarded_matches", PackedStringArray())
 	var duel_claims = config.get_value("wallet", "duel_rewards", {})
 	var skins = config.get_value("wallet", "owned_skins", PackedStringArray())
+	var policy = config.get_value("wallet", "inventory_policy", 0)
+	if not policy is int or policy < 0 or policy > INVENTORY_POLICY: return false
 	if not amount is int or amount < 0 or amount > MAX_BALANCE:
 		return false
 	if not claims is PackedStringArray or claims.size() > HISTORY_LIMIT or not skins is PackedStringArray or skins.size() > 64:
@@ -47,6 +51,7 @@ func _load_file(path: String) -> bool:
 	rewarded_matches = claims
 	duel_rewards = duel_claims
 	owned_skins = skins
+	inventory_policy = policy
 	return true
 
 static func valid_match_id(id: String) -> bool:
@@ -57,6 +62,23 @@ static func valid_duel_reward(amount: Variant) -> bool:
 
 func owns(id: String) -> bool:
 	return id in owned_skins
+
+func migrate_inventory(account, old_selection: Dictionary = {}) -> bool:
+	if inventory_policy >= INVENTORY_POLICY:
+		return true
+	if account == null or account.load_failed or load_failed:
+		return false
+	var previous := owned_skins.duplicate()
+	for id in Skins.legacy_unlocks(account, old_selection):
+		if not owns(id):
+			owned_skins.append(id)
+	inventory_policy = INVENTORY_POLICY
+	if owned_skins.size() > 64 or not _save():
+		inventory_policy = 0
+		owned_skins = previous
+		return false
+	changed.emit()
+	return true
 
 func can_reward(match_id: String) -> bool:
 	return not load_failed and valid_match_id(match_id) and match_id not in rewarded_matches and balance <= MAX_BALANCE - AD_REWARD
@@ -131,6 +153,7 @@ func _save() -> bool:
 	config.set_value("wallet", "rewarded_matches", rewarded_matches)
 	config.set_value("wallet", "duel_rewards", duel_rewards)
 	config.set_value("wallet", "owned_skins", owned_skins)
+	config.set_value("wallet", "inventory_policy", inventory_policy)
 	var pending: String = config_path + ".pending"
 	if config.save(pending) != OK:
 		return false

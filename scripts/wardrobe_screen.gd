@@ -189,7 +189,7 @@ func _select_skin(id: String) -> void:
 	_update_selection()
 
 func _update_selection() -> void:
-	var data: Dictionary = Skins.data(skin)
+	var data: Dictionary = Skins.data(skin, race)
 	title.text = Skins.text(data["name"])
 	lore.text = Skins.text(data["lore"])
 	kind.text = Skins.text(data["type"])

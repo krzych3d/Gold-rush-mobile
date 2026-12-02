@@ -11,6 +11,12 @@ const CurrencyBalance = preload("res://scripts/currency_balance.gd")
 const TutorialLessons = preload("res://scripts/tutorial_lessons.gd")
 const MENU_ART := "res://assets/ui/lobby/epic_vault_menu.png"
 const WORDMARK := "res://assets/ui/lobby/vault_wars_wordmark.png"
+const TUTORIAL_GROUPS := [
+	{"label": ["Najazd", "Raids"], "copy": ["Poznaj trzy alejki i role najeźdźców.", "Get to know the three lanes and each raider's role."], "lessons": [0, 1, 2, 3]},
+	{"label": ["Obrona", "Defense"], "copy": ["Zatrzymuj wrogów obrońcą, pułapkami i wieżą.", "Stop enemies with a defender, traps and a tower."], "lessons": [4, 5, 6, 7]},
+	{"label": ["Złoto", "Economy"], "copy": ["Wydawaj z rozmysłem: odsetki, trening i skład fali.", "Spend wisely: interest, training and raid composition."], "lessons": [8, 9, 10]},
+	{"label": ["Rasy", "Factions"], "copy": ["Wypróbuj zdolności wszystkich ras, także zablokowanych.", "Try every faction's abilities, even before unlocking them."], "lessons": [11, 12, 13, 14]}
+]
 const GOLD := Color("edce8f")
 const INK := Color("09121e")
 const COPY := Color("d4dfdf")
@@ -49,6 +55,13 @@ var account_badge: PanelContainer
 var home_header: HBoxContainer
 var home_logo: TextureRect
 var home_dock: VBoxContainer
+var home_more_panel: PanelContainer
+var home_more_open := false
+var tutorial_group := 0
+var tutorial_tabs: GridContainer
+var tutorial_group_buttons: Array[Button] = []
+var tutorial_group_pages: Array[VBoxContainer] = []
+var tutorial_group_grids: Array[GridContainer] = []
 var ad_privacy_button: Button
 var ad_privacy_status: Label
 
@@ -272,29 +285,25 @@ func _build_home() -> void:
 	home_dock.anchor_bottom = 1.0
 	home_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(home_dock)
-	var tagline := _label(L10n.t("TWÓJ SKARBIEC. TWOJA LEGENDA."), 18, GOLD)
-	tagline.name = "HomeTagline"
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Epic.heading(tagline, 20)
-	home_dock.add_child(tagline)
 	footer = VBoxContainer.new()
 	footer.name = "HomeActions"
-	footer.add_theme_constant_override("separation", 12)
+	footer.add_theme_constant_override("separation", 7)
 	home_dock.add_child(footer)
 	var play_row := HBoxContainer.new()
 	play_row.add_theme_constant_override("separation", 10)
 	footer.add_child(play_row)
-	var start := _button(play_row, L10n.t("ROZPOCZNIJ GRĘ"), "StartGame", game._open_race_selection, true)
-	_primary_style(start)
+	var start := _button(play_row, TutorialLessons.text(["SZYBKA GRA", "QUICK PLAY"]), "StartGame", game._open_race_selection)
+	Epic.button(start, false, 24)
+	start.custom_minimum_size.y = 82
 	var story := _button(play_row, TutorialLessons.text(["KAMPANIA", "CAMPAIGN"]), "OpenCampaign", game._open_campaign, true)
-	_primary_style(story)
+	Epic.button(story, true, 24)
+	story.custom_minimum_size.y = 82
 	var navigation := HBoxContainer.new()
 	navigation.add_theme_constant_override("separation", 10)
 	footer.add_child(navigation)
-	_quiet_style(_button(navigation, TutorialLessons.text(["Samouczek", "Tutorial"]), "OpenTutorial", game._show_how_to_play), "book")
-	_quiet_style(_button(navigation, L10n.t("Księga gry"), "OpenCodex", game._show_codex.bind("runner")), "book")
-	_quiet_style(_button(navigation, L10n.t("Ustawienia"), "OpenSettings", game._show_settings), "settings")
-	_quiet_style(_button(navigation, TutorialLessons.text(["Stroje", "Costumes"]), "OpenWardrobe", game._open_wardrobe), "book")
+	_home_secondary(navigation, ["Samouczek", "Tutorial"], "OpenTutorial", game._show_how_to_play)
+	_home_secondary(navigation, ["Więcej", "More"], "OpenMore", _set_home_more.bind(true))
+	_build_home_more()
 	account_badge = AccountPanel.new()
 	account_badge.name = "HomeAccountProgress"
 	account_badge.profile = game.account
@@ -306,6 +315,47 @@ func _build_home() -> void:
 	account_badge.reward_animation_finished.connect(game._clear_pending_account_reward)
 	home_dock.add_child(account_badge)
 	home_dock.move_child(account_badge, footer.get_index())
+
+	_set_home_more(home_more_open, false)
+
+func _home_secondary(parent: Node, title: Array, id: String, handler: Callable) -> Button:
+	var action := _button(parent, TutorialLessons.text(title), id, handler)
+	action.custom_minimum_size.y = 54
+	Epic.button(action, false, 18)
+	return action
+
+func _build_home_more() -> void:
+	home_more_panel = PanelContainer.new()
+	home_more_panel.name = "HomeMorePanel"
+	home_more_panel.add_theme_stylebox_override("panel", Epic.panel(16))
+	home_dock.add_child(home_more_panel)
+	var routes := VBoxContainer.new()
+	routes.add_theme_constant_override("separation", 4)
+	home_more_panel.add_child(routes)
+	var row := HBoxContainer.new()
+	routes.add_child(row)
+	row.add_child(_label(TutorialLessons.text(["Więcej", "More"]), 24, GOLD))
+	var back := _home_secondary(row, ["Wróć", "Back"], "CloseMore", close_home_more)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_END
+	back.custom_minimum_size.x = 106
+	_home_secondary(routes, ["Księga gry", "Game Guide"], "OpenCodex", game._show_codex.bind("runner"))
+	_home_secondary(routes, ["Stroje", "Costumes"], "OpenWardrobe", game._open_wardrobe)
+	_home_secondary(routes, ["Ustawienia", "Settings"], "OpenSettings", game._show_settings)
+
+func _set_home_more(value: bool, move_focus: bool = true) -> void:
+	home_more_open = value
+	footer.visible = not value
+	home_more_panel.visible = value
+	_layout_home(MobileLayout.safe_rect(self))
+	if move_focus and is_visible_in_tree():
+		var button := find_child("OpenCodex" if value else "OpenMore", true, false) as Button
+		button.grab_focus()
+
+func close_home_more() -> bool:
+	if mode != "home" or not home_more_open or not is_visible_in_tree():
+		return false
+	_set_home_more(false)
+	return true
 
 func _build_home_header() -> void:
 	home_header = HBoxContainer.new()
@@ -355,6 +405,9 @@ func rebuild_language() -> void:
 	var retained_entry := focus_entry
 	var retained_category: int = category_filter.selected if is_instance_valid(category_filter) else 0
 	var retained_query: String = search.text if is_instance_valid(search) else ""
+	tutorial_group_buttons.clear()
+	tutorial_group_pages.clear()
+	tutorial_group_grids.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -790,6 +843,10 @@ func _responsive_layout() -> void:
 		_fit_race_portrait()
 	if mode == "home" and is_instance_valid(home_dock):
 		_layout_home(safe)
+	if mode == "tutorial" and is_instance_valid(tutorial_tabs):
+		tutorial_tabs.columns = 4 if safe.size.x >= 570 else 2
+		for grid in tutorial_group_grids:
+			grid.columns = 2 if wide and safe.size.x >= 780 else 1
 	if mode != "codex" or not is_instance_valid(codex_pages):
 		return
 	codex_pages.vertical = not wide
@@ -815,16 +872,66 @@ func _layout_home(safe: Rect2) -> void:
 	home_dock.offset_bottom = bottom
 
 func _build_tutorial() -> void:
-	_heading(TutorialLessons.text(["SAMOUCZEK KROK PO KROKU", "GUIDED TUTORIAL"]), TutorialLessons.text(["Bez timera. Klikaj wskazane przyciski i oglądaj prawdziwe przykłady.", "No countdown. Tap highlighted controls and watch real examples."]))
-	content.add_child(_label(TutorialLessons.text(["Każdą lekcję możesz wybrać osobno i powtórzyć. Ćwiczysz na osobnej planszy, bez wydawania złota meczu i bez zdobywania EXP. Lekcje ras są dostępne także przed ich odblokowaniem.", "Choose any lesson and replay it. Practice uses a separate board without spending match gold or earning XP. Faction lessons are available before their normal unlocks."]), 19))
-	_primary_style(_button(content, TutorialLessons.text(["ZACZNIJ OD PODSTAW", "START WITH THE BASICS"]), "BeginFromHowTo", game._start_tutorial.bind(0), true))
+	_heading(TutorialLessons.text(["SAMOUCZEK", "TUTORIAL"]), TutorialLessons.text(["Osobna plansza, bez odliczania i zmian w zapisie gry.", "A separate training board, with no countdown or changes to your save."]))
+	var introduction := _panel(content)
+	var begin := _button(introduction, TutorialLessons.text(["Zacznij od podstaw", "Start with the basics"]), "BeginFromHowTo", game._start_tutorial.bind(0), true)
+	Epic.button(begin, true, 22)
+	begin.custom_minimum_size.y = 72
+	var promise := _label(TutorialLessons.text(["Wybierzesz alejkę i wrócisz ze złotem.", "Pick a lane and bring the gold home."]), 16)
+	promise.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	introduction.add_child(promise)
+
 	var chapters: Array = TutorialLessons.definitions()
-	for index in chapters.size():
-		var title: String = TutorialLessons.text(chapters[index]["title"])
-		_button(content, "%02d  •  %s" % [index + 1, title], "TutorialChapter%d" % index, game._start_tutorial.bind(index))
-	_button(footer, L10n.t("WRÓĆ DO MENU"), "BackToMainMenu", game._close_how_to_play)
+	var catalogue := _panel(content)
+	var title := _label(TutorialLessons.text(["%d LEKCJI DO WYBORU", "CHOOSE FROM %d LESSONS"]) % chapters.size(), 23, GOLD)
+	Epic.heading(title, 23)
+	catalogue.add_child(title)
+	tutorial_tabs = GridContainer.new()
+	tutorial_tabs.name = "TutorialTopics"
+	tutorial_tabs.add_theme_constant_override("h_separation", 5)
+	tutorial_tabs.add_theme_constant_override("v_separation", 5)
+	catalogue.add_child(tutorial_tabs)
+	var selection := ButtonGroup.new()
+	for group_index in TUTORIAL_GROUPS.size():
+		var group: Dictionary = TUTORIAL_GROUPS[group_index]
+		var tab := _home_secondary(tutorial_tabs, group["label"], "TutorialTopic%d" % group_index, _select_tutorial_group.bind(group_index))
+		tab.toggle_mode = true
+		tab.button_group = selection
+		tutorial_group_buttons.append(tab)
+		var page := VBoxContainer.new()
+		page.name = "TutorialTopicLessons%d" % group_index
+		page.add_theme_constant_override("separation", 7)
+		catalogue.add_child(page)
+		tutorial_group_pages.append(page)
+		page.add_child(_label(TutorialLessons.text(group["copy"]), 16))
+		var lessons := GridContainer.new()
+		lessons.add_theme_constant_override("h_separation", 6)
+		lessons.add_theme_constant_override("v_separation", 6)
+		page.add_child(lessons)
+		tutorial_group_grids.append(lessons)
+		for index in group["lessons"]:
+			var name := "%02d  ·  %s" % [index + 1, TutorialLessons.text(chapters[index]["title"])]
+			_home_secondary(lessons, [name, name], "TutorialChapter%d" % index, game._start_tutorial.bind(index))
+	_select_tutorial_group(tutorial_group)
+
 	var resume_match: bool = game.phase in ["PREP", "ATTACK"]
-	_primary_style(_button(footer, L10n.t("WZNÓW MECZ") if resume_match else L10n.t("ROZPOCZNIJ GRĘ"), "PlayAfterTutorial", game._close_how_to_play if resume_match else game._open_race_selection, true))
+	var exit_actions := HBoxContainer.new()
+	exit_actions.add_theme_constant_override("separation", 8)
+	footer.add_child(exit_actions)
+	if not resume_match:
+		_home_secondary(exit_actions, ["Wróć", "Back"], "BackToMainMenu", game._close_how_to_play)
+	var play := _button(exit_actions, TutorialLessons.text(["Wznów mecz", "Resume match"] if resume_match else ["Szybka gra", "Quick play"]), "PlayAfterTutorial", game._close_how_to_play if resume_match else game._open_race_selection, resume_match)
+	Epic.button(play, resume_match, 18)
+	play.custom_minimum_size.y = 54
+
+func _select_tutorial_group(index: int) -> void:
+	tutorial_group = index
+	for candidate in tutorial_group_buttons.size():
+		var chosen := candidate == index
+		var button := tutorial_group_buttons[candidate]
+		button.set_pressed_no_signal(chosen)
+		Epic.button(button, chosen, 18)
+		tutorial_group_pages[candidate].visible = chosen
 
 func _build_settings() -> void:
 	_heading(L10n.t("USTAWIENIA"), L10n.t("Dostosuj oprawę do telefonu i swojego komfortu."))

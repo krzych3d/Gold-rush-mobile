@@ -1,0 +1,160 @@
+{
+  "artist_tool": "OpenAI image generation",
+  "reference_identity": "assets/ui/lobby/hero_voidborn.jpg",
+  "pose_references": "assets/epic/skins/sun_<role>.png (preserved)",
+  "registration": "8 columns x 6 action rows, shared role scale, ground y=112, RGBA",
+  "actions": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death",
+    "deposit"
+  ],
+  "assets": [
+    {
+      "source": "sentinel.png",
+      "asset": "assets/epic/skins/regalia_sentinel.png",
+      "source_sha256": "6a9c2b0bb22f6e8d80911ec6e702c40506f47597d58aedd2177fc56e831c0838",
+      "sha256": "09c803bd16a91d84339e032fcbf37fd1f2aebbde26588648019d7994cf930531",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 939382
+    },
+    {
+      "source": "stalker.png",
+      "asset": "assets/epic/skins/regalia_stalker.png",
+      "source_sha256": "0350e237ad7a1aa42237d0d72f3bb1a46e3b03cb62eef2eaf3e15a35303b4740",
+      "sha256": "201b5a11a484e164fd607839cd6b8994a458bc86fdb035f713a662112047d93f",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 613132
+    },
+    {
+      "source": "collector.png",
+      "asset": "assets/epic/skins/regalia_collector.png",
+      "source_sha256": "944408e943b9af78c171a87d12ac579820c47ff629f75e9984bb3771e4f1e142",
+      "sha256": "aa936cd6782d5431c40e3f655c21000015233e27132a8ca1d414ae832ffbd669",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 967084
+    },
+    {
+      "source": "weaver.png",
+      "asset": "assets/epic/skins/regalia_weaver.png",
+      "source_sha256": "6f7417edf098220f7471c7c1c1b8584c39e9bf5990b071e45e519996792c0ac2",
+      "sha256": "03b1dfbbb81e77bb9b5676113ea633b61a02f5210b86302210970b08608738fb",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 1057963
+    },
+    {
+      "source": "namescribe_sentinel.png",
+      "asset": "assets/epic/skins/namescribe_sentinel.png",
+      "source_sha256": "0f6e28ddc436833e06b4a34a3fdd3c43621f4c18ac6bfe24299516bfee02e9a6",
+      "sha256": "e91a15ba4d5bac86fbdd937f613c66b1c1aed02384bce5ca712ab2b362bdb4a1",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 983489
+    },
+    {
+      "source": "namescribe_stalker.png",
+      "asset": "assets/epic/skins/namescribe_stalker.png",
+      "source_sha256": "6d491158e7f85055e2687c6caf8377a433f15451d54291c5198fb4ed37fc6182",
+      "sha256": "8caea9eb59561e4ba49c9cc0478f4b27d54f4de23e0f808df08611dc37e15c6d",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 619445
+    },
+    {
+      "source": "namescribe_collector.png",
+      "asset": "assets/epic/skins/namescribe_collector.png",
+      "source_sha256": "020423f6b3690a8984b3db7baf148b91d51dffae45ab53c7aa7f6fe7ff7e02e5",
+      "sha256": "314739e5a998acc6e904af8a53ebf1b1dc55c53e27ca990d765d372d59b4f718",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 926887
+    },
+    {
+      "source": "namescribe_weaver.png",
+      "asset": "assets/epic/skins/namescribe_weaver.png",
+      "source_sha256": "a6e3707d1c76204712ccb6dfc9d1520962fba8e808212bb0700652245b6ce185",
+      "sha256": "7045505664927a3e41a2cc11d8aca8ebddc0a219edd734a26173829eaa20de3c",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 750215
+    },
+    {
+      "source": "eclipse_witness_sentinel.png",
+      "asset": "assets/epic/skins/eclipse_witness_sentinel.png",
+      "source_sha256": "f7b3613804fcd82bc4084d685f2934cd68dc53671df5382c3f16864d0957df3e",
+      "sha256": "5e84233078835119b89845c21a1d9200f09e3c41f28b29ceaf1b04c89eb3bcc4",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 1040844
+    },
+    {
+      "source": "eclipse_witness_stalker.png",
+      "asset": "assets/epic/skins/eclipse_witness_stalker.png",
+      "source_sha256": "97d5ec3a9a29a23e31aa63a01f490a0609d27c5b54783fd1c8142140f341bdb6",
+      "sha256": "8e21535a2262ecbe9bb7c5f68a745d5514c0e0ce2099bf366051c5bf06c84401",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 606449
+    },
+    {
+      "source": "eclipse_witness_collector.png",
+      "asset": "assets/epic/skins/eclipse_witness_collector.png",
+      "source_sha256": "70301731592c6ef48e9f0ece409cf9a8f5aa896a11c2db6c250a32e5210be4e8",
+      "sha256": "b26fc9dffae90b8455553b7768a5e78c54cc5d33e5ee472af0359762f7aeed9f",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 1006383
+    },
+    {
+      "source": "eclipse_witness_weaver.png",
+      "asset": "assets/epic/skins/eclipse_witness_weaver.png",
+      "source_sha256": "10a6bdbd21124265c67a48336c5b08da57a783df3aa569c9aee324cb58e1245e",
+      "sha256": "50adadd89715ed57ada5d7801d7984a88dd1f635be20bc3bb7229aa2f43687c5",
+      "size": [
+        1024,
+        768
+      ],
+      "frames": 48,
+      "bytes": 925286
+    }
+  ]
+}

@@ -39,7 +39,7 @@ func run() -> void:
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute(save_path + suffix)
 	if failures.is_empty():
-		print("Story campaign PASSED: fourteen chapters, PL/EN voice playback, safe dialogue skip, save migration/rollback, immutable decisions, rotating artifact, rebirth, bosses, escort, context, pause and rotation")
+		print("Story campaign PASSED: all registered chapters, PL/EN voice playback, safe dialogue skip, save migration/rollback, immutable decisions, rotating artifact, rebirth, bosses, escort, context, pause and rotation")
 	quit(0 if failures.is_empty() else 1)
 
 func _test_persistence() -> void:
@@ -55,7 +55,7 @@ func _test_persistence() -> void:
 		var data: Dictionary = Story.MISSIONS[i]
 		require(not ids.has(data["id"]), "Duplicate campaign ID")
 		ids[data["id"]] = true
-		require(Story.unlocked(account, i) == str(data["requires"]).is_empty(), "A faction start is blocked or a prerequisite can be bypassed")
+		require(Story.unlocked(account, i) == (not bool(data.get("finale", false)) and str(data["requires"]).is_empty() and account.race_unlocked(int(data["race"])) and account.level() >= int(data["level"])), "A faction start is blocked or a prerequisite can be bypassed")
 		for field in ["title", "objective", "setting", "recap", "briefing", "intro", "mid", "outro"]:
 			require(data[field].size() == 2 and not str(data[field][0]).is_empty() and not str(data[field][1]).is_empty(), "Missing PL/EN campaign text")
 	account.claim_campaign("dwarf_bells", 3, 60.0, 1)
@@ -274,7 +274,7 @@ func _test_reading_flow() -> void:
 		for chapter in Story.MISSIONS.size():
 			game.campaign_index = chapter
 			game.campaign_state = Runtime.new(chapter, Story.MISSIONS[chapter])
-			var mission: Dictionary = Story.MISSIONS[chapter]
+			var mission: Dictionary = Story.chapter_data(game.account, chapter)
 			for stage in ["intro", "mid", "result"]:
 				game.campaign_choice_pending = stage == "result" and mission.has("decision")
 				game._present_campaign(stage, true)
