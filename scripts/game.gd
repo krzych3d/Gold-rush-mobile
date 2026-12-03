@@ -555,9 +555,8 @@ func _ready() -> void:
 	battle_shell.game = self
 	battle_shell.legacy_root = root
 	add_child(battle_shell)
-	var header_column: Node = battle_shell.header.get_child(0)
 	finale_cue = FinaleCue.new()
-	header_column.add_child(finale_cue)
+	battle_shell.mount_finale_cue(finale_cue)
 	if not tutorial_mode:
 		if get_tree().has_meta(CAMPAIGN_LAUNCH_META):
 			var next: int = int(get_tree().get_meta(CAMPAIGN_LAUNCH_META))

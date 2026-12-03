@@ -10,6 +10,11 @@
       "git_blob_sha1": "22fc675030d336c4655dad9ea1334b554c384bd9",
       "sha256": "6c23d1dad58777a80b9eba1ecd977cbb4fa6156ecbfb5f35d5f2c609f9ea61bb"
     },
+    "assets/audio/tad/menu.ogg": {
+      "bytes": 1290752,
+      "git_blob_sha1": "cf200389b779fcb2ee7a76b2ea0f94b09a1bec0c",
+      "sha256": "d670dab76cb7653c1137e20b337f1302368b6c25ad4bc6495ec93583b2fd2d8b"
+    },
     "assets/audio/tad/win.ogg": {
       "bytes": 99758,
       "git_blob_sha1": "ff3d45850a3764666df2d96367fd5dc1727b0dbe",

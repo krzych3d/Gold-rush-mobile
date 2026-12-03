@@ -73,6 +73,58 @@ func _tap(button: Button) -> void:
 	root.push_input(click, true)
 	await process_frame
 
+func _alert_geometry(game) -> Array:
+	var shell = game.battle_shell
+	var geometry: Array = [shell.command_top, game.camera_zoom, game.camera_offset]
+	for node in [shell.header, game.hud, shell.enemy_gold, game.timer_label, game.main_menu_button,
+			shell.summary_button, game.battlefield_frame, game.arena, shell.drawer, game.command_frame,
+			shell.dock, shell.drawer_button, game.controls[9]]:
+		geometry.append(node.get_global_rect())
+	return geometry
+
+func _alert_layout() -> void:
+	var game = await fixture("fixed-cue")
+	game._choose_faction(0)
+	var cue: PanelContainer = game.finale_cue
+	var title := cue.find_child("FinaleCueCaption", true, false) as Label
+	var detail := cue.find_child("FinaleCueDetail", true, false) as Label
+	for dimensions in [Vector2i(540, 960), Vector2i(960, 540)]:
+		await _resize(game, dimensions)
+		game.presentation.reduced_motion = dimensions.x > dimensions.y
+		game.gold = [850, 850]
+		game._refresh()
+		await settle()
+		var without_cue := _alert_geometry(game)
+		require(not cue.visible, "Healthy vault shows a stale danger cue")
+		game.gold[0] = 170
+		game._refresh()
+		await settle()
+		require(cue.visible and "SKARBIEC ZAGROŻONY" in title.text and detail.text == "TWÓJ SKARBIEC",
+			"Expected the exact player vault alert")
+		require(without_cue == _alert_geometry(game), "Showing the danger alert moves an existing UI element at %s" % str(dimensions))
+		var rect := cue.get_global_rect()
+		require(rect.position.y >= game.battle_shell.header.get_global_rect().end.y
+			and rect.end.y <= game.battlefield_frame.get_global_rect().position.y,
+			"The fixed alert covers another HUD row or parts of the board")
+		var exact_title_width := title.get_theme_font("font").get_string_size(title.text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+		require(exact_title_width <= title.size.x and title.get_combined_minimum_size().y <= title.size.y
+			and detail.get_combined_minimum_size().x <= detail.size.x, "Alert text does not fit its fixed strip")
+		for ignored in [cue, title, detail, title.get_parent()]:
+			require(ignored.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The alert captures input")
+		if game.presentation.reduced_motion:
+			require(is_equal_approx(cue.modulate.a, 1.0), "Reduced motion fades in instead of immediately showing the warning")
+		game.gold[1] = 170
+		game._refresh()
+		await settle()
+		require(detail.text == "OBA SKARBCE" and rect == cue.get_global_rect()
+			and without_cue == _alert_geometry(game), "Alert detail changes the alert or surrounding geometry")
+		game.gold = [850, 850]
+		game._refresh()
+		await settle()
+		require(not cue.visible and without_cue == _alert_geometry(game), "Clearing danger changes UI geometry")
+	await _cleanup(game)
+
 func _win_and_replay() -> void:
 	var game = await fixture("win")
 	var notices: Array = []
@@ -229,10 +281,11 @@ func _run() -> void:
 	await _other_duels()
 	await _campaign()
 	await _tutorial()
+	await _alert_layout()
 	for path in paths:
 		for suffix in ["", ".bak", ".pending"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	await create_timer(0.12).timeout
 	if not failed:
-		print("Battle finale PASSED: PL/EN warning, three outcomes, actual Skip/Back/timer, portrait/landscape, replay, campaign, tutorial and one persistent award")
+		print("Battle finale PASSED: fixed PL/EN warning, three outcomes, actual Skip/Back/timer, portrait/landscape, replay, campaign, tutorial and one persistent award")
 	quit(1 if failed else 0)
