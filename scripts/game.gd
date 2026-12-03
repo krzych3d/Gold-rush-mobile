@@ -19,6 +19,8 @@ const Battlefields = preload("res://scripts/battlefields.gd")
 const BATTLE_SCENERY = preload("res://assets/ui/lobby/epic_vault_menu.png")
 var battle_shell: Control
 const CinematicOutcome = preload("res://scripts/cinematic_outcome.gd")
+const MatchMusic = preload("res://scripts/match_music.gd")
+const StoryVoice = preload("res://scripts/story_voice.gd")
 const FinaleCue = preload("res://scripts/battle_finale_cue.gd")
 const FinaleReveal = preload("res://scripts/battle_finale_reveal.gd")
 const FINALE_RISK_GOLD := 175
@@ -145,7 +147,8 @@ var special_animation_atlases: Dictionary = {}
 var void_animation_atlases: Dictionary = {}
 const GOBLIN_ACTIONS := ["idle", "walk", "attack", "hit", "death", "deposit", "carry"]
 const GOBLIN_ACTION_FPS := [5.0, 11.0, 12.0, 12.0, 12.0, 12.0, 11.0]
-var menu_music: AudioStreamPlayer
+var menu_music: AudioStreamPlayer # Also carries the active battle or campaign-result score.
+var battle_score_started := false
 var performance_label: Label
 var performance_elapsed := 0.0
 var render_elapsed := 0.0
@@ -183,7 +186,7 @@ var finale_reveal: Control
 var finale_layer: CanvasLayer
 var finale_result_panel: Control
 var finale_result_process := Node.PROCESS_MODE_INHERIT
-var finale_story_voice: AudioStreamPlayer
+var finale_story_voice: StoryVoice
 var finale_story_voice_was_paused := false
 var main_menu_overlay: Control
 var help_overlay: Control
@@ -292,10 +295,13 @@ func _ready() -> void:
 	add_child(menu_music)
 	if not tutorial_mode and ResourceLoader.exists("res://assets/audio/enchanted_vault_theme.wav"):
 		var score := load("res://assets/audio/enchanted_vault_theme.wav") as AudioStreamWAV
-		if score != null:
+		if score != null and score.get_length() > 0.0:
+			# The build-generated WAV has no embedded loop range. Godot needs
+			# explicit sample bounds; a zero end would stop the menu immediately.
+			score.loop_begin = 0
+			score.loop_end = roundi(score.get_length() * score.mix_rate)
 			score.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			menu_music.stream = score
-			menu_music.play()
+			_play_match_score(score, -9.0)
 	original_png_ui = ornate_ui.has_original_art()
 	# Functional native Godot HUD. The full-screen concept painting is a style
 	# reference only: every control below is a real button with a real handler.
@@ -582,6 +588,31 @@ func _show_main_menu() -> void:
 	main_menu_overlay.z_index = 90
 	add_child(main_menu_overlay)
 
+func _play_match_score(track: AudioStream, volume: float) -> void:
+	if not is_instance_valid(menu_music):
+		return
+	menu_music.stop()
+	menu_music.stream = track
+	menu_music.volume_db = volume
+	menu_music.play()
+	menu_music.stream_paused = not presentation.music_enabled
+
+func _stop_match_score() -> void:
+	if is_instance_valid(menu_music):
+		menu_music.stop()
+		menu_music.stream = null
+
+func _exit_tree() -> void:
+	_stop_match_score()
+
+func _start_battle_score() -> void:
+	if wave != 1 or battle_score_started or not is_instance_valid(menu_music):
+		return
+	battle_score_started = true
+	var track := MatchMusic.battle()
+	if track != null:
+		_play_match_score(track, MatchMusic.BATTLE_DB)
+
 func _open_campaign() -> void:
 	if phase != "SELECT" or is_instance_valid(campaign_overlay) or tutorial_mode:
 		return
@@ -704,6 +735,7 @@ func _finish_campaign(won: bool) -> void:
 		return
 	phase = "END"
 	remaining = 0.0
+	_stop_match_score()
 	campaign_won = won
 	account_reward = {}
 	if won:
@@ -716,6 +748,8 @@ func _finish_campaign(won: bool) -> void:
 	if not won:
 		detail = StoryCampaign.copy("Twój skarbiec jest pusty.", "Your vault is empty.") if gold[0] <= 0 else StoryCampaign.copy("Cel rozdziału nie został osiągnięty.", "The chapter objective was not met.")
 	_start_finale_reveal(outcome, detail, true)
+	if is_instance_valid(menu_music) and presentation.music_enabled:
+		_play_match_score(MatchMusic.result(won), MatchMusic.RESULT_DB)
 	battle_concluded.emit(outcome, true)
 	_present_campaign("result", won)
 
@@ -883,6 +917,8 @@ func _apply_presentation(persist: bool = false) -> void:
 		performance_label.visible = presentation.show_fps
 	if is_instance_valid(menu_music):
 		menu_music.stream_paused = not presentation.music_enabled
+	if is_instance_valid(result_overlay):
+		result_overlay.set_music_enabled(presentation.music_enabled)
 	if presentation.reduced_motion and is_instance_valid(finale_reveal):
 		finale_reveal.dismiss()
 	# Hidden previews are paused too, so returning from settings preserves comfort.
@@ -1466,6 +1502,7 @@ func _begin_attack() -> void:
 	account_wave_active = true
 	remaining = ATTACK_TIME
 	launch_wave()
+	_start_battle_score()
 	_set_message("Attack phase! Steal gold and return home.")
 	_refresh()
 
@@ -1724,6 +1761,7 @@ func _check_vaults() -> bool:
 	# Protect the write even against a re-entrant account.changed listener.
 	phase = "END"
 	remaining = 0.0
+	_stop_match_score()
 	var shards := 0
 	if is_inside_tree() and is_instance_valid(reward_ads) and not drawn:
 		shards = AccountProgress.Wallet.DUEL_WIN_REWARD if won else AccountProgress.Wallet.DUEL_LOSS_REWARD
@@ -1799,23 +1837,23 @@ func _start_finale_reveal(outcome: String, detail: String, story: bool) -> void:
 	finale_reveal.completed.connect(_dismiss_finale_reveal)
 	finale_layer.add_child(finale_reveal)
 
-func _hold_finale_panel(panel: Control, voice: AudioStreamPlayer = null) -> void:
+func _hold_finale_panel(panel: Control, voice: StoryVoice = null) -> void:
 	if not is_instance_valid(finale_reveal): return
 	# Keep the real result in its normal scene and freeze its visual clock
 	# under the short overlay. The initial reward and choice stay single-use.
 	finale_result_panel = panel
 	finale_result_process = panel.process_mode
-	finale_result_panel.process_mode = Node.PROCESS_MODE_DISABLED
 	if is_instance_valid(voice):
 		finale_story_voice = voice
 		finale_story_voice_was_paused = voice.stream_paused
-		voice.stream_paused = true
+		voice.pause_for_reveal(true)
+	finale_result_panel.process_mode = Node.PROCESS_MODE_DISABLED
 
 func _dismiss_finale_reveal() -> void:
 	if is_instance_valid(finale_result_panel):
 		finale_result_panel.process_mode = finale_result_process
 	if is_instance_valid(finale_story_voice):
-		finale_story_voice.stream_paused = finale_story_voice_was_paused
+		finale_story_voice.pause_for_reveal(finale_story_voice_was_paused)
 	finale_story_voice = null
 	finale_result_panel = null
 	if is_instance_valid(finale_reveal): finale_reveal.hide()
@@ -1830,8 +1868,7 @@ func _show_cinematic_result(match_id_at_finish: String = "") -> void:
 		return
 	if not match_id_at_finish.is_empty() and match_id_at_finish != account_match_id:
 		return
-	if menu_music != null:
-		menu_music.stop()
+	_stop_match_score()
 	result_overlay = CinematicOutcome.new()
 	result_overlay.reduced_motion = presentation.reduced_motion
 	result_overlay.effect_count = 8 if presentation.effective_quality == "battery" else 46

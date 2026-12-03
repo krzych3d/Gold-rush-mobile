@@ -33,11 +33,21 @@ func speak(chapter: String, language: String, text: String) -> void:
 	if speech.get_length() <= 0.0:
 		return
 	stream = speech
-	if is_instance_valid(soundtrack) and soundtrack.playing:
+	play()
+	_duck_music()
+
+func pause_for_reveal(value: bool) -> void:
+	stream_paused = value
+	if value:
+		_restore_music()
+	elif playing:
+		_duck_music()
+
+func _duck_music() -> void:
+	if not ducked and is_instance_valid(soundtrack) and soundtrack.playing:
 		music_volume = soundtrack.volume_db
 		soundtrack.volume_db = music_volume - 10.0
 		ducked = true
-	play()
 
 func silence() -> void:
 	stop()

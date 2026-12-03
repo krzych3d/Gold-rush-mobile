@@ -212,6 +212,5 @@ func _run() -> void:
 	for path in ["user://qa-languages.cfg", "user://qa-invalid-language.cfg"]:
 		DirAccess.remove_absolute(path)
 	print("Localization PASSED: three language pickers in PL/EN, selected vs focus, pointer and keyboard, rotation, persistence, 21 entries × 4 factions, native card captions, unchanged economy and 4 phone sizes")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	quit(0)

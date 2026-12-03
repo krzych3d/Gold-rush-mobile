@@ -226,6 +226,5 @@ func _run() -> void:
 	game.presentation.save()
 	DirAccess.remove_absolute("user://qa-rotation.cfg")
 	print("Battle presentation PASSED: seven sizes, rotation during a match/tween, whole fixed map, HUD, readable unit scale, lane hits and purchases")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	quit(0)

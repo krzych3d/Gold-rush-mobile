@@ -480,7 +480,6 @@ func _test_goblin_entry() -> void:
 	var xp: int = loaded.total_xp
 	loaded.claim_campaign("goblin_contract", 1, 60.0, 3)
 	require(loaded.total_xp == xp, "Goblin replay grants duplicate XP")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute(path + suffix)

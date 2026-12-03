@@ -93,8 +93,7 @@ func _run() -> void:
 	if not require(not has_meta(game.PENDING_REWARD_META), "A completed reward is replayed in the next menu"):
 		return
 	# A real scene replacement consumes only the unfinished visual, never XP again.
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	set_meta("vault_wars_pending_reward_visual", pending)
 	game = load("res://main.tscn").instantiate()
 	game.account = Account.new(PATH)
@@ -137,8 +136,7 @@ func _run() -> void:
 	var restored = Account.new(PATH)
 	if not require(restored.total_xp == 750 and not restored.has_method("restore_recovery_code") and game.settings_overlay.find_child("RestoreAccountCode", true, false) == null, "Automatic save/reload changed XP or exposed a transferable recovery code"):
 		return
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	for suffix in ["", ".bak", ".pending"]:
 		if FileAccess.file_exists(PATH + suffix):
 			DirAccess.remove_absolute(PATH + suffix)

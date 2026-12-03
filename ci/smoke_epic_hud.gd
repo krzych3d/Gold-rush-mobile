@@ -220,5 +220,5 @@ func _run() -> void:
 		_fail("Turret ignored its per-tower reload cooldown")
 		return
 	print("Epic HUD regression PASSED: tap controls, 4-race card art, phase locks, animated turret")
-	game.queue_free()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	quit(0)

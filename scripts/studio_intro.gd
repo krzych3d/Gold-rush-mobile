@@ -1,92 +1,136 @@
 extends Control
-## Cold-launch entry only. Reloading main.tscn after a duel never replays this.
+## Cold launch only. A single opaque canvas covers both asset loading and the
+## real menu's initialization; replay still reloads main.tscn directly.
 const Brand = preload("res://scripts/studio_branding.gd")
 const Preferences = preload("res://scripts/mobile_settings.gd")
+const MobileLayout = preload("res://scripts/mobile_layout.gd")
+const ENGINE_LOGO = preload("res://assets/branding/godot_engine_small_dark.svg")
+
 var preferences = Preferences.new()
-var hold_seconds := 2.8
-var elapsed := 0.0
 var skip_requested := false
 var finishing := false
 var load_failed := false
 var load_requested := false
 var main_scene: PackedScene
+var pending_game: Node
+var surface: Control
+var background: ColorRect
+var center: CenterContainer
 var column: VBoxContainer
+var creator_card: VBoxContainer
+var loading_card: VBoxContainer
 var emblem: TextureRect
 var heading: Label
 var author: Label
 var status: Label
 var progress: ProgressBar
 var skip: Button
+var engine_logo: TextureRect
 
 func _ready() -> void:
 	if OS.has_feature("android"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR)
 	get_tree().quit_on_go_back = false
 	_build()
-	resized.connect(_layout)
+	surface.resized.connect(_layout)
 	_layout()
 	_request_load()
 
 func _text(pl: String, en: String) -> String:
 	return pl if preferences.language == "pl" else en
 
-func _label(value: String, font_size: int, color: Color) -> Label:
+func _label(parent: Control, value: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
-	column.add_child(label)
+	parent.add_child(label)
 	return label
 
 func _build() -> void:
-	var background := ColorRect.new()
-	background.color = Color("08090d")
+	var layer := CanvasLayer.new()
+	layer.name = "ColdLaunchCanvas"
+	layer.layer = 200
+	add_child(layer)
+	surface = Control.new()
+	surface.name = "StartupLoadingSurface"
+	layer.add_child(surface)
+	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	surface.mouse_filter = Control.MOUSE_FILTER_STOP
+	surface.gui_input.connect(_gui_input)
+	background = ColorRect.new()
+	background.name = "StartupOpaqueBackground"
+	background.color = Color("08090d") # Same color as the native Godot splash.
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	surface.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.offset_left = 24
-	center.offset_right = -24
-	center.offset_top = 8
-	center.offset_bottom = -84
+
+	center = CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	surface.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
+	column.add_theme_constant_override("separation", 6)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(column)
+
+	creator_card = VBoxContainer.new()
+	creator_card.name = "StudioIdentity"
+	creator_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	creator_card.add_theme_constant_override("separation", 2)
+	column.add_child(creator_card)
 	emblem = TextureRect.new()
 	emblem.name = "StudioEmblem"
 	emblem.texture = Brand.EMBLEM
 	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(emblem)
-	heading = _label("DRAGONFORGE", 44, Color("ffd5c1"))
+	creator_card.add_child(emblem)
+	heading = _label(creator_card, "DRAGONFORGE", 44, Color("ffd5c1"))
 	heading.name = "StudioName"
 	heading.add_theme_font_override("font", Brand.FONT)
-	var suffix := _label("S T U D I O", 20, Color("ee7753"))
+	var suffix := _label(creator_card, "S T U D I O", 18, Color("ee7753"))
 	suffix.add_theme_font_override("font", Brand.FONT)
-	author = _label(Brand.credit(preferences.language), 22, Color("e7dedb"))
+	author = _label(creator_card, Brand.credit(preferences.language), 20, Color("e7dedb"))
 	author.name = "CreatorCredit"
+
+	loading_card = VBoxContainer.new()
+	loading_card.name = "VaultWarsLoading"
+	loading_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(loading_card)
+	var title := _label(loading_card, "VAULT WARS", 44, Color("f5d894"))
+	title.add_theme_font_override("font", Brand.FONT)
+	_label(loading_card, "◆       ✦       ◆", 16, Color("b76d42"))
+	loading_card.hide()
+
 	progress = ProgressBar.new()
 	progress.name = "StartupLoadProgress"
-	progress.custom_minimum_size.y = 4
+	progress.custom_minimum_size.y = 5
+	progress.step = 0.0
 	progress.show_percentage = false
 	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("251517")
+	track.bg_color = Color("2c1f23")
 	progress.add_theme_stylebox_override("background", track)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("bd402b")
+	fill.bg_color = Color("da9861")
 	progress.add_theme_stylebox_override("fill", fill)
 	column.add_child(progress)
-	status = _label(_text("Ładowanie świata…", "Loading the world…"), 17, Color("b7a4a0"))
+	status = _label(column, _text("Ładowanie świata…", "Loading the world…"), 18, Color("e7dedb"))
 	status.name = "StudioLoadingStatus"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	engine_logo = TextureRect.new()
+	engine_logo.name = "GodotEngineLogo"
+	engine_logo.texture = ENGINE_LOGO
+	engine_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	engine_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	engine_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(engine_logo)
+	_label(column, "Logo: Andrea Calabró · CC BY 4.0", 11, Color("b8a9ab"))
+
 	skip = Button.new()
 	skip.name = "SkipStudioIntro"
 	skip.text = _text("DOTKNIJ, ABY POMINĄĆ", "TAP TO SKIP")
@@ -100,97 +144,154 @@ func _build() -> void:
 	normal.set_corner_radius_all(5)
 	for variation in ["normal", "hover", "pressed", "focus"]:
 		skip.add_theme_stylebox_override(variation, normal)
-	skip.pressed.connect(func():
+	skip.pressed.connect(func() -> void:
 		if load_failed: _request_load()
 		else: request_skip())
-	add_child(skip)
-	if not preferences.reduced_motion: column.modulate.a = 0.0
+	surface.add_child(skip)
 
 func _layout() -> void:
-	if column == null: return
-	column.custom_minimum_size.x = maxf(240, minf(size.x - 48, 560))
-	emblem.custom_minimum_size.y = minf(maxf(64, size.y - 280), minf(300, minf(size.y * 0.38, size.x * 0.65)))
-	heading.add_theme_font_size_override("font_size", clampi(int(size.x / 12.5), 22, 30 if size.y < 480 else 44))
-	skip.position = Vector2(maxf(16, size.x * 0.5 - 160), size.y - 72)
-	skip.size = Vector2(minf(320, size.x - 32), 54)
+	if not is_instance_valid(surface) or column == null: return
+	var safe := MobileLayout.safe_rect(surface)
+	if safe.size.x < 1.0 or safe.size.y < 1.0: return
+	var compact: bool = safe.size.y < 500.0
+	column.custom_minimum_size.x = minf(500.0, safe.size.x - 32.0)
+	emblem.custom_minimum_size.y = clampf(minf(safe.size.y * (0.23 if compact else 0.32), safe.size.x * 0.54), 46.0, 250.0)
+	heading.add_theme_font_size_override("font_size", clampi(int(safe.size.x / 12.5), 18, 30 if compact else 44))
+	author.add_theme_font_size_override("font_size", 16 if compact else 20)
+	engine_logo.custom_minimum_size.y = 28 if compact else 42
+	skip.size = Vector2(minf(320, safe.size.x - 32), 52)
+	skip.position = Vector2(safe.get_center().x - skip.size.x * 0.5, safe.end.y - 62)
+	# Anchored offsets recover the requested safe rectangle after child
+	# minimum sizes change, including when a large landscape view shrinks.
+	center.offset_left = safe.position.x + 16.0
+	center.offset_top = safe.position.y + 6.0
+	center.offset_right = safe.end.x - surface.size.x - 16.0
+	center.offset_bottom = safe.end.y - surface.size.y - (70.0 if skip.visible else 6.0)
 
 func _request_load() -> void:
 	load_failed = false
-	skip.disabled = false
-	skip.text = _text("DOTKNIJ, ABY POMINĄĆ", "TAP TO SKIP")
+	progress.value = 0.0
+	if skip_requested:
+		_show_loading()
+	else:
+		skip.show()
+		skip.text = _text("DOTKNIJ, ABY POMINĄĆ", "TAP TO SKIP")
 	status.text = _text("Ładowanie świata…", "Loading the world…")
 	load_requested = ResourceLoader.load_threaded_request(Brand.MAIN_SCENE, "PackedScene") == OK
 	if not load_requested:
 		_loading_failed()
 
 func _exit_tree() -> void:
-	# Finish an outstanding load before Godot tears its resource loaders down.
-	# This also makes early application exit safe while the splash is visible.
-	if load_requested and main_scene == null:
+	# If launch is cancelled, never leave a second scene mounted beside us.
+	if is_instance_valid(pending_game):
+		pending_game.queue_free()
+	# Finish an outstanding threaded read before engine resources shut down.
+	if load_requested:
 		var state := ResourceLoader.load_threaded_get_status(Brand.MAIN_SCENE)
-		if state in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]:
+		if state != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_get(Brand.MAIN_SCENE)
 
 func _loading_failed() -> void:
+	finishing = false
 	load_failed = true
+	load_requested = false
+	main_scene = null
+	_show_loading()
 	status.text = _text("Nie udało się wczytać gry.", "The game could not be loaded.")
 	skip.text = _text("SPRÓBUJ PONOWNIE", "TRY AGAIN")
-	skip.disabled = false
+	skip.show()
+	_layout()
+	set_process(true)
+
+func _show_loading() -> void:
+	creator_card.hide()
+	loading_card.show()
+	skip.hide()
+	_layout()
 
 func request_skip() -> void:
-	if finishing or load_failed: return
+	if finishing or load_failed or skip_requested: return
 	skip_requested = true
-	skip.disabled = true
-	skip.text = _text("ŁADOWANIE…", "LOADING…")
-	if main_scene != null: _finish()
+	_show_loading()
 
 func _gui_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventScreenTouch and event.pressed):
 		request_skip()
+		surface.accept_event()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_SPACE, KEY_ESCAPE]:
-		request_skip()
+		if load_failed and event.keycode in [KEY_ENTER, KEY_SPACE]:
+			_request_load()
+		else:
+			request_skip()
 		get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST: request_skip()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		request_skip()
 
-func _process(delta: float) -> void:
-	if finishing: return
-	elapsed += delta
-	if not preferences.reduced_motion:
-		column.modulate.a = minf(1.0, elapsed / 0.35)
-	if load_failed: return
-	if main_scene == null:
-		var loading: Array = []
-		var state := ResourceLoader.load_threaded_get_status(Brand.MAIN_SCENE, loading)
-		if not loading.is_empty(): progress.value = float(loading[0]) * 100.0
-		if state == ResourceLoader.THREAD_LOAD_LOADED:
-			main_scene = ResourceLoader.load_threaded_get(Brand.MAIN_SCENE) as PackedScene
-			if main_scene == null:
-				_loading_failed()
-				return
-			progress.value = 100
-			status.text = _text("Vault Wars • Testament Umarłych Bogów", "Vault Wars • Testament of the Dead Gods")
-		elif state in [ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
+func _process(_delta: float) -> void:
+	if finishing or load_failed or not load_requested: return
+	var loading: Array = []
+	var state := ResourceLoader.load_threaded_get_status(Brand.MAIN_SCENE, loading)
+	if not loading.is_empty():
+		progress.value = clampf(float(loading[0]), 0.0, 1.0) * 100.0
+	if state == ResourceLoader.THREAD_LOAD_LOADED:
+		main_scene = ResourceLoader.load_threaded_get(Brand.MAIN_SCENE) as PackedScene
+		load_requested = false
+		if main_scene == null or not main_scene.can_instantiate():
 			_loading_failed()
-	if main_scene != null and (skip_requested or elapsed >= hold_seconds): _finish()
+			return
+		progress.value = 100.0 # The resources are loaded. The menu is not ready yet.
+		_finish()
+	elif state in [ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
+		if state == ResourceLoader.THREAD_LOAD_FAILED:
+			ResourceLoader.load_threaded_get(Brand.MAIN_SCENE)
+		_loading_failed()
 
 func _finish() -> void:
 	if finishing: return
 	finishing = true
-	set_process(false)
-	if preferences.reduced_motion:
-		call_deferred("_open_game")
-	else:
-		var fade := create_tween()
-		fade.tween_property(column, "modulate:a", 0.0, 0.18)
-		fade.finished.connect(_open_game)
+	_show_loading()
+	status.text = _text("Przygotowuję menu…", "Preparing the menu…")
+	# Let the new message reach the screen before synchronous scene creation.
+	_mount_after_frame()
 
-func _open_game() -> void:
-	if get_tree().change_scene_to_packed(main_scene) != OK:
-		finishing = false
-		column.modulate.a = 1.0
+func _visible_frame() -> void:
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+	else:
+		await RenderingServer.frame_post_draw
+
+func _mount_after_frame() -> void:
+	await _visible_frame()
+	if is_inside_tree() and not is_queued_for_deletion():
+		call_deferred("_mount_game")
+
+func _mount_game() -> void:
+	if not finishing or is_queued_for_deletion() or not is_inside_tree(): return
+	pending_game = main_scene.instantiate()
+	if not is_instance_valid(pending_game):
 		_loading_failed()
-		set_process(true)
+		return
+	var initial_mode := pending_game.process_mode
+	# _ready() establishes the menu under the opaque CanvasLayer but hidden
+	# game input and combat timers cannot consume events until the handoff.
+	pending_game.process_mode = Node.PROCESS_MODE_DISABLED
+	get_tree().root.add_child(pending_game)
+	_commit_after_frame(initial_mode)
+
+func _commit_after_frame(initial_mode: ProcessMode) -> void:
+	await _visible_frame()
+	if is_inside_tree() and not is_queued_for_deletion():
+		call_deferred("_commit_game", initial_mode)
+
+func _commit_game(initial_mode: ProcessMode) -> void:
+	if not is_inside_tree() or not is_instance_valid(pending_game) or is_queued_for_deletion(): return
+	var ready_game := pending_game
+	pending_game = null
+	get_tree().current_scene = ready_game
+	ready_game.process_mode = initial_mode
+	surface.hide()
+	queue_free()

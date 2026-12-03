@@ -312,5 +312,4 @@ func _player_journey() -> void:
 	require(card.illustration.texture == game._unit_card_texture(0, 0) and card.art_tint == Skins.tint("restless", "dwarf_defender"), "Battle card ignores selected costume or tint")
 	game.tutorial_mode = true
 	require(game._card_skin(0) == "classic" and game._actor_appearance({"side": 0, "kind": 0})["skin"] == "classic", "Wardrobe changes the teaching fixture")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)

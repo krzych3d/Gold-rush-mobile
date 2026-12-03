@@ -153,5 +153,5 @@ func _run_smoke() -> void:
 				quit(1)
 				return
 	print("Role coverage: 4 races × 4 roles; outbound/return facing verified")
-	game.queue_free()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	quit(0)
