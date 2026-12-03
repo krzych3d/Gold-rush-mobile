@@ -135,6 +135,7 @@ var info: Label
 var arena: Control
 var controls: Array[Button] = []
 var visual_time := 0.0
+var wave_launch_fx := preload("res://scripts/wave_launch_fx.gd").new()
 var goblin_walk_prototype: Texture2D
 # Optional separate, foot-aligned 192px PNG strips: idle/walk/attack/hit/carry/deposit/death.
 var goblin_action_strips: Dictionary = {}
@@ -149,6 +150,7 @@ const GOBLIN_ACTIONS := ["idle", "walk", "attack", "hit", "death", "deposit", "c
 const GOBLIN_ACTION_FPS := [5.0, 11.0, 12.0, 12.0, 12.0, 12.0, 11.0]
 var menu_music: AudioStreamPlayer # Also carries the active battle or campaign-result score.
 var battle_score_started := false
+var quick_play_score_active := false
 var performance_label: Label
 var performance_elapsed := 0.0
 var render_elapsed := 0.0
@@ -290,18 +292,9 @@ func _ready() -> void:
 				void_animation_atlases[name] = void_tex
 	menu_music = AudioStreamPlayer.new()
 	menu_music.name = "EnchantedMenuScore"
-	menu_music.volume_db = -9.0
-	menu_music.stream_paused = not presentation.music_enabled
 	add_child(menu_music)
-	if not tutorial_mode and ResourceLoader.exists("res://assets/audio/enchanted_vault_theme.wav"):
-		var score := load("res://assets/audio/enchanted_vault_theme.wav") as AudioStreamWAV
-		if score != null and score.get_length() > 0.0:
-			# The build-generated WAV has no embedded loop range. Godot needs
-			# explicit sample bounds; a zero end would stop the menu immediately.
-			score.loop_begin = 0
-			score.loop_end = roundi(score.get_length() * score.mix_rate)
-			score.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			_play_match_score(score, -9.0)
+	if not tutorial_mode:
+		_play_match_score(MatchMusic.menu(), MatchMusic.MENU_DB)
 	original_png_ui = ornate_ui.has_original_art()
 	# Functional native Godot HUD. The full-screen concept painting is a style
 	# reference only: every control below is a real button with a real handler.
@@ -594,8 +587,9 @@ func _play_match_score(track: AudioStream, volume: float) -> void:
 	menu_music.stop()
 	menu_music.stream = track
 	menu_music.volume_db = volume
-	menu_music.play()
-	menu_music.stream_paused = not presentation.music_enabled
+	if track != null:
+		menu_music.play()
+		menu_music.stream_paused = not presentation.music_enabled
 
 func _stop_match_score() -> void:
 	if is_instance_valid(menu_music):
@@ -605,8 +599,29 @@ func _stop_match_score() -> void:
 func _exit_tree() -> void:
 	_stop_match_score()
 
+func _enter_quick_play_score() -> void:
+	if quick_play_score_active or campaign_index >= 0 or tutorial_mode or not is_instance_valid(menu_music):
+		return
+	quick_play_score_active = true
+	# Switch at the Quick Play action, not the first raid. Missing Ogg means
+	# silence here, never a return to the menu synth outside the lobby.
+	_play_match_score(MatchMusic.battle(), MatchMusic.PREP_DB)
+
+func _restore_lobby_score() -> void:
+	if not quick_play_score_active:
+		return
+	quick_play_score_active = false
+	_play_match_score(MatchMusic.menu(), MatchMusic.MENU_DB)
+
 func _start_battle_score() -> void:
-	if wave != 1 or battle_score_started or not is_instance_valid(menu_music):
+	if not is_instance_valid(menu_music):
+		return
+	if campaign_index < 0:
+		_enter_quick_play_score()
+		menu_music.volume_db = MatchMusic.BATTLE_DB
+		battle_score_started = true
+		return
+	if wave != 1 or battle_score_started:
 		return
 	battle_score_started = true
 	var track := MatchMusic.battle()
@@ -808,6 +823,7 @@ func _return_to_campaign() -> void:
 	get_tree().reload_current_scene()
 
 func _open_race_selection() -> void:
+	_enter_quick_play_score()
 	if main_menu_overlay != null:
 		main_menu_overlay.queue_free()
 		main_menu_overlay = null
@@ -820,6 +836,7 @@ func _back_from_race_selection() -> void:
 	if selection_layer != null:
 		selection_layer.queue_free()
 		selection_layer = null
+	_restore_lobby_score()
 	_show_main_menu()
 
 func _hide_lobby() -> void:
@@ -1041,6 +1058,7 @@ func _set_battlefield(id: String, persist: bool = true) -> void:
 func _choose_faction(index: int) -> void:
 	if not account.race_unlocked(index):
 		return
+	_enter_quick_play_score()
 	selected_race = index
 	_prewarm_skin(index, _card_skin(index))
 	bot_race = rng.randi_range(0, 3)
@@ -1502,6 +1520,7 @@ func _begin_attack() -> void:
 	account_wave_active = true
 	remaining = ATTACK_TIME
 	launch_wave()
+	wave_launch_fx.begin(self)
 	_start_battle_score()
 	_set_message("Attack phase! Steal gold and return home.")
 	_refresh()
@@ -2029,7 +2048,8 @@ func _navigate_back() -> void:
 	elif help_overlay != null:
 		_close_how_to_play()
 	elif selection_layer != null:
-		_back_from_race_selection()
+		if not selection_layer.close_battlefield_picker():
+			_back_from_race_selection()
 	elif is_instance_valid(main_menu_overlay) and main_menu_overlay.close_home_more():
 		return
 	elif is_instance_valid(battle_shell) and battle_shell.landscape and battle_shell.drawer_open and phase in ["PREP", "ATTACK"]:
@@ -2090,6 +2110,8 @@ func _end_wave() -> void:
 	ability_used = false
 	bot_ability_used = false
 	phase = "PREP"
+	if quick_play_score_active and is_instance_valid(menu_music):
+		menu_music.volume_db = MatchMusic.PREP_DB
 	remaining = PREP_TIME
 	_set_message("INTEREST +%d GOLD! Protect savings or invest in your army.", [interest_last[0]])
 	if wave >= Rules.PRESSURE_START:
@@ -2830,6 +2852,7 @@ func _draw_arena() -> void:
 		var pulse: float = 0.8 if presentation.reduced_motion else 0.7 + 0.15 * sin(visual_time * 2.0)
 		arena.draw_polyline(points, Color(0.65, 0.22, 1.0, 0.28 * pulse), 54.0, true)
 		arena.draw_polyline(points, Color(0.82, 0.52, 1.0, pulse), 7.0, true)
+	wave_launch_fx.paint(self)
 	# Mobile: use a few inexpensive ambient highlights instead of dozens of
 	# per-frame animated primitives across the entire battlefield.
 	for i in (0 if campaign_map_art else presentation.ambient_count()):

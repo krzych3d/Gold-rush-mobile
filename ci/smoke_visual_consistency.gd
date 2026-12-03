@@ -181,5 +181,4 @@ func _test_actual_ui() -> void:
 	game.gold[0] = 2500
 	game._refresh()
 	require(not game.controls[6].disabled and trap_surface.illustration.modulate == Color.WHITE, "A replenished wallet leaves a usable purchase dark")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)

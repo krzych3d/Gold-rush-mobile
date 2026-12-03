@@ -1,0 +1,199 @@
+{
+  "workflow": "Deterministic pose fitting and code-authored costume plates, no tinting or runtime overlays",
+  "packer": "ci/bake_festival_costumes.py",
+  "size": [
+    1024,
+    768
+  ],
+  "actions": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death",
+    "deposit"
+  ],
+  "poses_per_action": 8,
+  "assets": [
+    {
+      "outfit": "brew_brigade",
+      "role": "dwarf_defender",
+      "source": "assets/epic/animations/dwarf_defender_sheet.png",
+      "path": "assets/epic/skins/festival/brew_brigade_dwarf_defender.webp",
+      "normalization": 0.7867,
+      "new_opaque_pixels_idle": 439,
+      "new_opaque_pixels_walk": 552,
+      "source_sha256": "b554272b36235712342a19e4cfebd006bde4af5191c7d4e6be0b1439e053886c",
+      "sha256": "6d01d7408f4260f69b54fb6922186c01a2be931e788190e40823328c8ad1ad94",
+      "bytes": 700524
+    },
+    {
+      "outfit": "brew_brigade",
+      "role": "dwarf_carrier",
+      "source": "assets/epic/animations/dwarf_carrier_sheet.png",
+      "path": "assets/epic/skins/festival/brew_brigade_dwarf_carrier.webp",
+      "normalization": 0.8806,
+      "new_opaque_pixels_idle": 354,
+      "new_opaque_pixels_walk": 178,
+      "source_sha256": "e5284e0cd730858fb867a64c8656fb4e40ce504b30fecc71f050d236a8ac66c8",
+      "sha256": "98b67ef6b2595bba816a8e71e7c201b42db647fa0189a03fbc73f07184b7114f",
+      "bytes": 679932
+    },
+    {
+      "outfit": "brew_brigade",
+      "role": "arcane_mage",
+      "source": "assets/epic/animations/arcane_mage_sheet.png",
+      "path": "assets/epic/skins/festival/brew_brigade_arcane_mage.webp",
+      "normalization": 0.75,
+      "new_opaque_pixels_idle": 440,
+      "new_opaque_pixels_walk": 492,
+      "source_sha256": "35e660a64c697d2faa6f0a65c165080852649bd66fb89d2dcb8928913795a4b7",
+      "sha256": "f0b629672ac894fe093ef85492d132c297338c62b4c027746ee3f3913f76d534",
+      "bytes": 615506
+    },
+    {
+      "outfit": "bog_court",
+      "role": "goblin_raider",
+      "source": "assets/epic/animations/goblin_raider_sheet.png",
+      "path": "assets/epic/skins/festival/bog_court_goblin_raider.webp",
+      "normalization": 0.75,
+      "new_opaque_pixels_idle": 257,
+      "new_opaque_pixels_walk": 226,
+      "source_sha256": "13b05f6f3f162616c43f60b49d4368df611c3f7eaebfdc888e5742ed2346f99e",
+      "sha256": "9e81df7b0217cafd5bdd57ff702e78fd6b5fd34f984f2781107f2d4fc249cdfc",
+      "bytes": 558664
+    },
+    {
+      "outfit": "bog_court",
+      "role": "goblin_carrier",
+      "source": "assets/epic/animations/goblin_carrier_sheet.png",
+      "path": "assets/epic/skins/festival/bog_court_goblin_carrier.webp",
+      "normalization": 0.9672,
+      "new_opaque_pixels_idle": 305,
+      "new_opaque_pixels_walk": 337,
+      "source_sha256": "7aefa3193a1f12a68c257e34816657340b8918a4955f41aec595ce63cbcc32b8",
+      "sha256": "a562f1682b81efd78de6dd2927e1354eaec3ba3a26e29832b6f24a531d6f5389",
+      "bytes": 675470
+    },
+    {
+      "outfit": "bog_court",
+      "role": "goblin_saboteur",
+      "source": "assets/epic/animations/goblin_saboteur_sheet.png",
+      "path": "assets/epic/skins/festival/bog_court_goblin_saboteur.webp",
+      "normalization": 0.8551,
+      "new_opaque_pixels_idle": 269,
+      "new_opaque_pixels_walk": 273,
+      "source_sha256": "8b8bf834ed58132214b9b91e4794915700a0f86602a928d5d2fbf8a8e80cc967",
+      "sha256": "b1dd35544f531a8ebf8a7451b1a1a446f63bb5337e086eb64ffd6e7828a882f6",
+      "bytes": 589968
+    },
+    {
+      "outfit": "bog_court",
+      "role": "goblin_defender",
+      "source": "assets/epic/animations/goblin_defender_sheet.png",
+      "path": "assets/epic/skins/festival/bog_court_goblin_defender.webp",
+      "normalization": 0.97,
+      "new_opaque_pixels_idle": 350,
+      "new_opaque_pixels_walk": 354,
+      "source_sha256": "65231090da105c5d277d13f137a5d8b891027bae1b4c9b864805055f31cce921",
+      "sha256": "a381d66fb14fcd89ceebbfd533c682df4ba136c3f3d24c220d591b6f085395d3",
+      "bytes": 648200
+    },
+    {
+      "outfit": "morel_masquerade",
+      "role": "elf_ranger",
+      "source": "assets/epic/animations/elf_ranger_sheet.png",
+      "path": "assets/epic/skins/festival/morel_masquerade_elf_ranger.webp",
+      "normalization": 0.8939,
+      "new_opaque_pixels_idle": 1266,
+      "new_opaque_pixels_walk": 864,
+      "source_sha256": "25cfd3bf3ed77518a24b2630097baa946bde0bcbc4f34d3ff75dcf8166ee4f6a",
+      "sha256": "4ea5542e09d51af82a3d632d4021cc4763595803512362b4f3dfc7c535956efc",
+      "bytes": 753532
+    },
+    {
+      "outfit": "morel_masquerade",
+      "role": "elf_carrier",
+      "source": "assets/epic/animations/elf_carrier_sheet.png",
+      "path": "assets/epic/skins/festival/morel_masquerade_elf_carrier.webp",
+      "normalization": 0.75,
+      "new_opaque_pixels_idle": 644,
+      "new_opaque_pixels_walk": 408,
+      "source_sha256": "1ddf1c71ee9f0235a7abf9ba8ddef45a17d8e545c7002aff0a851b83f6290a00",
+      "sha256": "350a42f18736df540d959c4ada7e5ad82a705c2cade2801152f563a5c79fef93",
+      "bytes": 527170
+    },
+    {
+      "outfit": "morel_masquerade",
+      "role": "elf_saboteur",
+      "source": "assets/epic/animations/elf_saboteur_sheet.png",
+      "path": "assets/epic/skins/festival/morel_masquerade_elf_saboteur.webp",
+      "normalization": 0.9219,
+      "new_opaque_pixels_idle": 704,
+      "new_opaque_pixels_walk": 720,
+      "source_sha256": "56cb66a1bac9f2735ed519625c810855d11a7e921824e6c89e1ec9c61e9b0889",
+      "sha256": "1139ee14b843f323730ab5399e77bbfaf168447a8f32f0087e9fe4da573bdf85",
+      "bytes": 631226
+    },
+    {
+      "outfit": "morel_masquerade",
+      "role": "elf_defender",
+      "source": "assets/epic/animations/elf_defender_sheet.png",
+      "path": "assets/epic/skins/festival/morel_masquerade_elf_defender.webp",
+      "normalization": 0.8676,
+      "new_opaque_pixels_idle": 1169,
+      "new_opaque_pixels_walk": 1236,
+      "source_sha256": "ee32e25718504c3766bf655f3cbb81767e916b7b244467f3a729e0b90fd59f44",
+      "sha256": "b1259e2d83e203731342d839a61a2211f46b3ec573e81ce48309323f554aec33",
+      "bytes": 736910
+    },
+    {
+      "outfit": "lantern_legion",
+      "role": "void_stalker",
+      "source": "assets/epic/skins/regalia_stalker.png",
+      "path": "assets/epic/skins/festival/lantern_legion_void_stalker.webp",
+      "normalization": 0.97,
+      "new_opaque_pixels_idle": 633,
+      "new_opaque_pixels_walk": 549,
+      "source_sha256": "201b5a11a484e164fd607839cd6b8994a458bc86fdb035f713a662112047d93f",
+      "sha256": "c7ef37f28908673f1b32152a31041df98b3e544e16a76bd573b0ef8e06ab7b6d",
+      "bytes": 521180
+    },
+    {
+      "outfit": "lantern_legion",
+      "role": "void_collector",
+      "source": "assets/epic/skins/regalia_collector.png",
+      "path": "assets/epic/skins/festival/lantern_legion_void_collector.webp",
+      "normalization": 0.97,
+      "new_opaque_pixels_idle": 315,
+      "new_opaque_pixels_walk": 133,
+      "source_sha256": "aa936cd6782d5431c40e3f655c21000015233e27132a8ca1d414ae832ffbd669",
+      "sha256": "902ab35d23fae83c876cf84a8f61b7413e400c330177f84ce33e732fcd08366f",
+      "bytes": 727320
+    },
+    {
+      "outfit": "lantern_legion",
+      "role": "void_weaver",
+      "source": "assets/epic/skins/regalia_weaver.png",
+      "path": "assets/epic/skins/festival/lantern_legion_void_weaver.webp",
+      "normalization": 0.9516,
+      "new_opaque_pixels_idle": 495,
+      "new_opaque_pixels_walk": 408,
+      "source_sha256": "03b1dfbbb81e77bb9b5676113ea633b61a02f5210b86302210970b08608738fb",
+      "sha256": "1ae5fca7133338c32b218a24a2f2b9a7ddfacc18731c384486c2575751d60340",
+      "bytes": 801452
+    },
+    {
+      "outfit": "lantern_legion",
+      "role": "void_sentinel",
+      "source": "assets/epic/skins/regalia_sentinel.png",
+      "path": "assets/epic/skins/festival/lantern_legion_void_sentinel.webp",
+      "normalization": 0.8429,
+      "new_opaque_pixels_idle": 414,
+      "new_opaque_pixels_walk": 508,
+      "source_sha256": "09c803bd16a91d84339e032fcbf37fd1f2aebbde26588648019d7994cf930531",
+      "sha256": "4b9b00f926fb3b760ffb90e1400281ca79c2a775ba6de665f9a269f63071ca9b",
+      "bytes": 580308
+    }
+  ]
+}

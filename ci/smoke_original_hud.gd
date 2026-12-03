@@ -83,5 +83,5 @@ func _test() -> void:
 		_fatal("Premium skin disconnected unit purchase")
 		return
 	print("Original illustrated HUD smoke PASSED")
-	game.queue_free()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	quit(0)

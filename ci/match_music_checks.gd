@@ -44,12 +44,7 @@ func fixture(with_music: bool = true, reduced: bool = true):
 	return game
 
 func close(game) -> void:
-	for node in game.find_children("*", "AudioStreamPlayer", true, false):
-		var player := node as AudioStreamPlayer
-		player.stop()
-		player.stream = null
-	game.queue_free()
-	await tree.process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(tree, game)
 	service.queue_free()
 	await tree.process_frame
 
@@ -68,12 +63,20 @@ func run(scene_tree: SceneTree) -> bool:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	await tree.create_timer(0.20).timeout
 	if failures.is_empty():
-		print("Match music PASSED: real menu fallback, wave-one loop and continuity, duel/campaign one-shots, neutral draw, persisted mute, real fake-ad callbacks and narration ducking")
+		print("Match music PASSED: one licensed Quick Play track from picker and preparation through raids, duel/campaign one-shots, silent draw, persisted mute, fake-ad callbacks and narration ducking")
 	return failures.is_empty()
 
 func _open_duel(game) -> void:
 	game.main_menu_overlay.find_child("StartGame", true, false).pressed.emit()
 	game.selection_layer.find_child("ConfirmFaction", true, false).pressed.emit()
+
+func audible_sources(game) -> Array[AudioStreamPlayer]:
+	var active: Array[AudioStreamPlayer] = []
+	for node in game.find_children("*", "AudioStreamPlayer", true, false):
+		var player := node as AudioStreamPlayer
+		if player.playing and not player.stream_paused:
+			active.append(player)
+	return active
 
 func _start_wave(game) -> void:
 	# The visible RAID button calls the same method as the preparation timer.
@@ -89,15 +92,28 @@ func _duel_and_ads() -> void:
 		require(prebattle is AudioStreamWAV and prebattle.resource_path == MENU_PATH and prebattle.loop_mode == AudioStreamWAV.LOOP_FORWARD and music.playing, "Missing existing menu loop")
 	else:
 		require(prebattle == null, "Launching without the optional menu WAV broke the silent fallback")
-	_open_duel(game)
-	require(game.phase == "PREP" and music.stream == prebattle and not game.battle_score_started, "Battle music begins before the first actual raid")
-	_start_wave(game)
-	require(track(music, Score.BATTLE_PATH, true), "First real wave did not start the looping battle Ogg")
+	game.main_menu_overlay.find_child("StartGame", true, false).pressed.emit()
+	require(game.selection_layer != null and track(music, Score.BATTLE_PATH, true) and is_equal_approx(music.volume_db, Score.PREP_DB), "Quick Play picker still uses the lobby synth or no battle Ogg")
+	require(audible_sources(game) == [music], "Competing audio plays in the picker")
+	game.selection_layer.find_child("BackFromRace", true, false).pressed.emit()
+	require(game.selection_layer == null and music.stream == prebattle, "Back from Quick Play does not restore the lobby soundtrack")
+	game.main_menu_overlay.find_child("StartGame", true, false).pressed.emit()
 	var playback := music.get_stream_playback()
-	game._end_wave()
-	require(game.phase == "PREP" and game.wave == 2 and music.get_stream_playback() == playback and music.playing, "Music restarts or drops out between waves")
+	game.selection_layer.find_child("ConfirmFaction", true, false).pressed.emit()
+	require(game.phase == "PREP" and track(music, Score.BATTLE_PATH, true) and not game.battle_score_started
+		and music.get_stream_playback() == playback and is_equal_approx(music.volume_db, Score.PREP_DB)
+		and audible_sources(game) == [music], "Confirmation starts over, uses synth or overlaps another player in first PREP")
 	_start_wave(game)
-	require(music.get_stream_playback() == playback, "Launching wave two restarts the music")
+	require(track(music, Score.BATTLE_PATH, true) and music.get_stream_playback() == playback
+		and is_equal_approx(music.volume_db, Score.BATTLE_DB) and audible_sources(game) == [music],
+		"First raid fails to raise the same Ogg playback or plays a competing track")
+	game._end_wave()
+	require(game.phase == "PREP" and game.wave == 2 and music.get_stream_playback() == playback
+		and is_equal_approx(music.volume_db, Score.PREP_DB) and audible_sources(game) == [music],
+		"Music restarts, leaks another track or drops out between waves")
+	_start_wave(game)
+	require(music.get_stream_playback() == playback and is_equal_approx(music.volume_db, Score.BATTLE_DB)
+		and audible_sources(game) == [music], "Launching wave two restarts the music or mixes another track")
 	music.seek(music.stream.get_length() - 0.06)
 	await tree.create_timer(0.32).timeout
 	require(track(music, Score.BATTLE_PATH, true) and music.get_playback_position() < 1.0, "The battle audio does not actually wrap at its loop boundary")
@@ -111,7 +127,7 @@ func _duel_and_ads() -> void:
 		await close(game)
 		return
 	var score: AudioStreamPlayer = result.score_player
-	require(track(score, Score.WIN_PATH, false), "Duel victory lacks the distinct non-looping win cue")
+	require(track(score, Score.WIN_PATH, false) and audible_sources(game) == [score], "Duel victory lacks its one-shot or overlaps another track")
 	var watch: Button = result.find_child("WatchRewardedAd", true, false)
 	require(is_instance_valid(watch) and not watch.disabled, "Eligible duel does not expose the opt-in ad button")
 	if is_instance_valid(watch):
@@ -142,9 +158,9 @@ func _duel_endings() -> void:
 		await tree.process_frame
 		var score: AudioStreamPlayer = game.result_overlay.score_player
 		if draw:
-			require(score.stream is AudioStreamWAV and score.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED and score.playing, "Draw does not retain the old neutral cue")
+			require(score.stream == null and audible_sources(game).is_empty(), "A Quick Play draw plays a legacy or misleading outcome cue")
 		else:
-			require(track(score, Score.LOSS_PATH, false), "Duel loss uses the win track or repeats")
+			require(track(score, Score.LOSS_PATH, false) and audible_sources(game) == [score], "Duel loss repeats, uses the win track or mixes another track")
 		await close(game)
 
 func _muted() -> void:
@@ -162,8 +178,11 @@ func _muted() -> void:
 		require(not Settings.new(game.presentation.config_path).music_enabled, "Lobby music toggle is not saved")
 	game._close_settings()
 	_open_duel(game)
+	require(game.menu_music.stream is AudioStreamOggVorbis and game.menu_music.stream_paused
+		and audible_sources(game).is_empty(), "Quick Play preparation ignores persisted mute")
 	_start_wave(game)
-	require(game.menu_music.stream is AudioStreamOggVorbis and game.menu_music.stream_paused, "A new first wave ignores mute")
+	require(game.menu_music.stream is AudioStreamOggVorbis and game.menu_music.stream_paused
+		and audible_sources(game).is_empty(), "A new first wave ignores mute")
 	game.gold[1] = 0
 	game._check_vaults()
 	await tree.process_frame

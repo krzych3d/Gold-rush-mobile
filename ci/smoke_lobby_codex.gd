@@ -291,8 +291,7 @@ func _run() -> void:
 	game._use_race_ability()
 	if not _require(game.phase == "END", "Ability spending can leave zero vault in an active match"):
 		return
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	if not await _check_campaign_maps():
 		return
 	DirAccess.remove_absolute(PRESENTATION)
@@ -356,7 +355,6 @@ func _check_campaign_maps() -> bool:
 		game._simulate(0.05)
 		if not _require(float(unit["position"]) < outbound, "Campaign raider failed to reverse on its route"):
 			return false
-		game.queue_free()
-		await process_frame
+		await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	print("Original campaign maps PASSED: actual chapter launch, textures, landscape/portrait fit, lane selection, outbound and return travel")
 	return true

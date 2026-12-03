@@ -2,6 +2,7 @@ extends RefCounted
 ## Cosmetic data only. Never read by prices, AI, damage or the simulation clock.
 const L10n = preload("res://scripts/localization.gd")
 const WardrobeLore = preload("res://scripts/wardrobe_lore.gd")
+const Festival = preload("res://scripts/wardrobe_festival.gd")
 const ROOT := "res://assets/epic/skins/"
 const BASE_SKINS := [
 	{"id": "classic", "races": [0, 1, 2, 3], "name": ["Dziedzictwo", "Legacy"], "lore": ["Tradycyjne stroje i barwy twojej armii.", "Your army’s traditional costumes and colours."], "type": ["Zestaw podstawowy", "Original costumes"]},
@@ -18,7 +19,7 @@ const BASE_SKINS := [
 	{"id": "royal_ash", "races": [0], "price": 400, "name": ["Patyna popiołu", "Ashen Patina"], "lore": ["Królewskie zbroje w przygaszonych barwach kuźni. Na płaszczach osiada pył z pieców, w których nigdy nie gaśnie ogień.", "Royal armour in the muted colours of the forge. Dust settles on cloaks beside furnaces whose fires never die."], "type": ["Królewskie stroje • wariant kolorystyczny", "Royal costumes • colour variant"]},
 	{"id": "thread_night", "races": [1], "price": 350, "name": ["Nocna nić", "Night Thread"], "lore": ["Chłodne, ciemne barwy złodziei nici. Rikk powtarza, że najcenniejszy łup nie powinien rzucać cienia.", "The cool, dark colours of the thread thieves. Rikk says the most valuable loot should never cast a shadow."], "type": ["Stroje złodziei • wariant kolorystyczny", "Thief costumes • colour variant"]}
 ]
-const SKINS = BASE_SKINS + preload("res://scripts/wardrobe_lore.gd").SKINS
+const SKINS = BASE_SKINS + WardrobeLore.SKINS + Festival.SKINS
 const ELF_BASE := {"elf_carrier": "res://assets/epic/animations/elf_carrier_sheet.png", "elf_saboteur": "res://assets/epic/animations/elf_saboteur_sheet.png", "elf_defender": "res://assets/epic/animations/elf_defender_sheet.png"}
 const GOBLIN_BASE := {
 	"goblin_carrier": "res://assets/epic/animations/goblin_carrier_sheet.png",
@@ -109,6 +110,8 @@ static func reward_for(mission: String) -> String:
 	return ""
 
 static func path(id: String, key: String) -> String:
+	var festival_path: String = Festival.path(id, key)
+	if not festival_path.is_empty(): return festival_path
 	if id in WardrobeLore.ELF_VARIANTS and MOONWAKE.has(key):
 		return ROOT + str(MOONWAKE[key])
 	if id == "last_thread" and THREADS.has(key):
