@@ -78,6 +78,7 @@ func _render() -> void:
 	artwork = null
 	if race < 0: _stories()
 	else: _chapters()
+	game._set_campaign_score(race)
 	_layout()
 
 func _stories() -> void:

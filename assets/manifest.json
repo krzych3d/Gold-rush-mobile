@@ -5,6 +5,26 @@
       "git_blob_sha1": "1ccc4bdc320a1ac16fe1f32c13f324b3e71d5f49",
       "sha256": "803fde4e21798e42f17bd87e9ad2a9d65c0eae15f2841aa14a5f6630f26e7e34"
     },
+    "assets/audio/tad/campaign_dwarves.ogg": {
+      "bytes": 1197126,
+      "git_blob_sha1": "e10c7278d907571af7e209a2aab80bf483bc92fd",
+      "sha256": "c7b332ababe0034c9d1a7f4450f95f4105e1d668b585be2038b866158e99f5dc"
+    },
+    "assets/audio/tad/campaign_elves.ogg": {
+      "bytes": 1109632,
+      "git_blob_sha1": "6cf16094fb9aeb762e203a52d0c624414c60b5b4",
+      "sha256": "a0424faca2d7fefc6094b33eee8b22b33cc70b4c4f5314a960ba175d681fb6b9"
+    },
+    "assets/audio/tad/campaign_goblins.ogg": {
+      "bytes": 1240795,
+      "git_blob_sha1": "0692a278bbf90909c757b1a66d4ef7bd0456437d",
+      "sha256": "2f2e3ec8da043caf733f2e9e02d868f92f9d589d770305c7ca136befa70659b4"
+    },
+    "assets/audio/tad/campaign_voidborn.ogg": {
+      "bytes": 1212615,
+      "git_blob_sha1": "42204e8fd94039ef3b33b01abbe42431ed022d6a",
+      "sha256": "b66250ba5942f3593197126d6635913441ed4fb20dde8b79bb2ab231d71d937f"
+    },
     "assets/audio/tad/loss.ogg": {
       "bytes": 117587,
       "git_blob_sha1": "22fc675030d336c4655dad9ea1334b554c384bd9",
