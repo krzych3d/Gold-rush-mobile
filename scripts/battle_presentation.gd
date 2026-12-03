@@ -190,14 +190,19 @@ func _layout() -> void:
 	var map_top: float = usable.position.y + (144.0 if landscape else 156.0)
 	if game.campaign_index >= 0:
 		map_top += 64.0 if landscape else 34.0
-	# Reserve a fixed strip regardless of alert visibility, text or animation.
-	# Its overlay has no say in minimum sizes; updates never relayout the board.
 	var header_bottom: float = header.position.y + header.get_combined_minimum_size().y
-	var reserved_height := FINALE_CUE_HEIGHT + FINALE_CUE_GAP * 2.0
-	map_top = maxf(map_top, header_bottom + reserved_height)
-	if is_instance_valid(finale_cue):
-		finale_cue.position = Vector2(header.position.x, map_top - FINALE_CUE_HEIGHT - FINALE_CUE_GAP)
-		finale_cue.size = Vector2(hud_width, FINALE_CUE_HEIGHT)
+	if game.tutorial_mode:
+		# The guided sandbox never shows finale alerts; retain its board and
+		# arsenal geometry so the coach's tap targets remain reachable.
+		map_top = maxf(map_top, header_bottom + 12.0)
+	else:
+		# Reserve a fixed strip regardless of alert visibility, text or animation.
+		# Its overlay has no say in minimum sizes; updates never relayout the board.
+		var reserved_height := FINALE_CUE_HEIGHT + FINALE_CUE_GAP * 2.0
+		map_top = maxf(map_top, header_bottom + reserved_height)
+		if is_instance_valid(finale_cue):
+			finale_cue.position = Vector2(header.position.x, map_top - FINALE_CUE_HEIGHT - FINALE_CUE_GAP)
+			finale_cue.size = Vector2(hud_width, FINALE_CUE_HEIGHT)
 	var map_bottom: float = usable.end.y - 116.0
 	if landscape:
 		game.battlefield_frame.position = Vector2(usable.position.x + 10, map_top)
