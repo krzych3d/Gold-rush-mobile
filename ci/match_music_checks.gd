@@ -6,6 +6,9 @@ const Profile = preload("res://scripts/account_progress.gd")
 const Service = preload("res://scripts/rewarded_ads.gd")
 const Provider = preload("res://ci/fixtures/fake_rewarded_provider.gd")
 const Wallet = preload("res://scripts/account_wallet.gd")
+const Story = preload("res://scripts/story_campaign.gd")
+const Convergence = preload("res://scripts/convergence_chapter.gd")
+const Game = preload("res://scripts/game.gd")
 var failures: PackedStringArray
 var paths: Array[String] = []
 var service
@@ -18,13 +21,14 @@ func require(ok: bool, message: String) -> void:
 		failures.append(message)
 		push_error(message)
 
-func fixture(with_music: bool = true, reduced: bool = true):
+func fixture(with_music: bool = true, reduced: bool = true, level: int = 1):
 	var game = load("res://main.tscn").instantiate()
 	var path: String = "%s-%d" % [prefix, paths.size()]
 	paths.append(path + "-settings")
 	paths.append(path + "-account")
 	paths.append(path + "-wallet")
 	game.account = Profile.new(path + "-account")
+	game.account.total_xp = Profile.xp_for_level(level)
 	var prefs = Settings.new(path + "-settings")
 	prefs.music_enabled = with_music
 	prefs.reduced_motion = reduced
@@ -50,19 +54,25 @@ func close(game) -> void:
 func track(player: AudioStreamPlayer, path: String, loop: bool) -> bool:
 	return player.stream is AudioStreamOggVorbis and player.stream.resource_path == path and player.stream.loop == loop and player.playing
 
-func run(scene_tree: SceneTree) -> bool:
+func run(scene_tree: SceneTree, without_assets: bool = false) -> bool:
 	tree = scene_tree
 	tree.root.size = Vector2i(720, 1280)
-	await _duel_and_ads()
-	await _duel_endings()
-	await _muted()
-	await _campaign()
+	if without_assets:
+		await _missing_scores()
+	else:
+		await _duel_and_ads()
+		await _duel_endings()
+		await _muted()
+		await _campaign_books()
+		await _muted_campaign()
+		await _campaign_transfer()
 	for path in paths:
 		for suffix in ["", ".bak", ".pending"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	await tree.create_timer(0.20).timeout
 	if failures.is_empty():
-		print("Match music PASSED: licensed Tad menu loop, one licensed Quick Play track from picker and preparation through raids, duel/campaign one-shots, silent draw, persisted mute, fake-ad callbacks and narration ducking")
+		print("Match music PASSED: absent Oggs leave every score route silent; narration still plays" if without_assets else
+			"Match music PASSED: Citadel Dawn, four chronicle loops and neutral finale, single Quick Play loop, licensed outcome cues, mute, ads and voice ducking")
 	return failures.is_empty()
 
 func _open_duel(game) -> void:
@@ -82,6 +92,29 @@ func _start_wave(game) -> void:
 	game.controls[-1].pressed.emit()
 	require(game.phase == "ATTACK" and not game.units.is_empty(), "Visible Raid button did not launch a wave")
 
+func _require_loop(player: AudioStreamPlayer, path: String) -> void:
+	if not track(player, path, true):
+		require(false, "Cannot verify an incorrect or missing loop: " + path)
+		return
+	var playback := player.get_stream_playback()
+	var length := player.stream.get_length()
+	# Ogg playback is mixed asynchronously. Don't seek in the same frame
+	# that creates it, and actually observe the end before counting a wrap.
+	await tree.create_timer(0.18).timeout
+	player.seek(length - 0.75)
+	var near_end := false
+	var wrapped := false
+	for probe in 32:
+		await tree.create_timer(0.08).timeout
+		var position := player.get_playback_position()
+		if position >= length - 1.25:
+			near_end = true
+		elif near_end and position < 2.0:
+			wrapped = true
+			break
+	require(wrapped and track(player, path, true) and player.get_stream_playback() == playback,
+		"Ogg does not wrap at the end of playback: " + path)
+
 func _duel_and_ads() -> void:
 	var game = fixture()
 	var music: AudioStreamPlayer = game.menu_music
@@ -89,11 +122,7 @@ func _duel_and_ads() -> void:
 	var prebattle: AudioStream = music.stream
 	require(track(music, Score.MENU_PATH, true) and is_equal_approx(music.volume_db, Score.MENU_DB)
 		and audible_sources(game) == [music], "Lobby fails to play the licensed Tad menu loop exclusively")
-	if prebattle != null:
-		music.seek(prebattle.get_length() - 0.06)
-		await tree.create_timer(0.32).timeout
-		require(track(music, Score.MENU_PATH, true) and music.get_playback_position() < 1.0,
-			"The menu score does not actually loop")
+	await _require_loop(music, Score.MENU_PATH)
 	game.main_menu_overlay.find_child("StartGame", true, false).pressed.emit()
 	require(game.selection_layer != null and track(music, Score.BATTLE_PATH, true) and is_equal_approx(music.volume_db, Score.PREP_DB), "Quick Play picker still uses the lobby synth or no battle Ogg")
 	require(audible_sources(game) == [music], "Competing audio plays in the picker")
@@ -116,9 +145,7 @@ func _duel_and_ads() -> void:
 	_start_wave(game)
 	require(music.get_stream_playback() == playback and is_equal_approx(music.volume_db, Score.BATTLE_DB)
 		and audible_sources(game) == [music], "Launching wave two restarts the music or mixes another track")
-	music.seek(music.stream.get_length() - 0.06)
-	await tree.create_timer(0.32).timeout
-	require(track(music, Score.BATTLE_PATH, true) and music.get_playback_position() < 1.0, "The battle audio does not actually wrap at its loop boundary")
+	await _require_loop(music, Score.BATTLE_PATH)
 	game.account_battle_seconds = 22.0
 	game.gold[1] = 0
 	require(game._check_vaults() and music.stream == null and not music.playing, "Battle loop survives the committed duel result")
@@ -191,50 +218,184 @@ func _muted() -> void:
 	require(not game.result_overlay.score_player.playing and game.result_overlay.score_player.stream == null, "Muted duel still plays the new one-shot")
 	await close(game)
 
-func _open_campaign(game) -> void:
+func _open_chronicle(game) -> Control:
 	game.main_menu_overlay.find_child("OpenCampaign", true, false).pressed.emit()
-	var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
-	browser.find_child("ChooseCampaign0", true, false).pressed.emit()
-	browser.find_child("CampaignMission0", true, false).pressed.emit()
-	var panel = game.campaign_overlay
-	panel.skip_dialogue.pressed.emit()
-	panel.advance.pressed.emit()
-	require(game.campaign_overlay == null and game.phase == "PREP" and not game.battle_score_started, "Campaign briefing starts the music before deployment")
+	return game.campaign_overlay.find_child("CampaignBrowser", true, false)
 
-func _campaign() -> void:
-	var game = fixture(true, false)
-	_open_campaign(game)
-	_start_wave(game)
-	var music: AudioStreamPlayer = game.menu_music
-	require(track(music, Score.BATTLE_PATH, true), "Campaign first wave does not load the same battle loop")
-	var playback := music.get_stream_playback()
-	game._end_wave()
+func _select_book(browser: Control, book: int) -> void:
+	var name := "ChooseCampaignFinale" if book == 4 else "ChooseCampaign%d" % book
+	var button := browser.find_child(name, true, false) as Button
+	require(button != null and not button.disabled, "Test profile cannot open campaign %d" % book)
+	if button != null and not button.disabled:
+		button.pressed.emit()
+
+func _open_briefing(browser: Control, chapter: int) -> void:
+	var button := browser.find_child("CampaignMission%d" % chapter, true, false) as Button
+	require(button != null and not button.disabled, "Test profile cannot launch chapter %d" % chapter)
+	if button != null and not button.disabled:
+		button.pressed.emit()
+
+func _leave_briefing(game) -> void:
 	var panel = game.campaign_overlay
-	require(panel.mode == "mid" and panel.dialogue_voice.playing and is_equal_approx(music.volume_db, Score.BATTLE_DB - 10.0), "Mid-campaign narration is not played over a ducked score")
+	require(panel != null and panel.mode == "intro", "No briefing opened for campaign chapter")
+	if panel == null:
+		return
 	panel.skip_dialogue.pressed.emit()
-	require(game.campaign_overlay == null and is_equal_approx(music.volume_db, Score.BATTLE_DB) and music.get_stream_playback() == playback, "Skipping narration neither restores nor preserves active battle music")
-	_start_wave(game)
-	# Exercise the real campaign survival check at its final scheduled wave.
-	game.wave = int(game.campaign_state.mission["waves"])
-	game._end_wave()
-	panel = game.campaign_overlay
-	require(game.campaign_won and is_instance_valid(game.finale_reveal) and track(music, Score.WIN_PATH, false), "Campaign victory does not replace battle music with its one-shot")
-	require(panel.dialogue_voice.stream_paused and is_equal_approx(music.volume_db, Score.RESULT_DB), "Paused narrative under the battle reveal still ducks the score")
-	game.finale_reveal.dismiss()
-	require(panel.dialogue_voice.playing and not panel.dialogue_voice.stream_paused and is_equal_approx(music.volume_db, Score.RESULT_DB - 10.0), "Dismissed reveal does not resume narration and duck its outro score")
-	var outro_playback := music.get_stream_playback()
-	panel.skip_dialogue.pressed.emit()
-	require(is_equal_approx(music.volume_db, Score.RESULT_DB) and music.get_stream_playback() == outro_playback, "Skipping epilogue restarts its music or leaves it ducked")
-	await close(game)
-	for muted in [false, true]:
-		game = fixture(not muted)
-		_open_campaign(game)
+	if game.campaign_overlay != null:
+		panel.advance.pressed.emit()
+	require(game.campaign_overlay == null and game.phase == "PREP" and not game.battle_score_started,
+		"Leaving the briefing starts a wave or did not enter preparation")
+
+func _require_voice(game, music: AudioStreamPlayer, base_db: float, context: String) -> void:
+	var voice: AudioStreamPlayer = game.campaign_overlay.dialogue_voice
+	require(voice.stream is AudioStreamMP3 and voice.playing and not voice.stream_paused
+		and audible_sources(game) == [music, voice] and is_equal_approx(music.volume_db, base_db - 10.0),
+		context + ": licensed score is not ducked behind its recorded speech")
+
+func _campaign_books() -> void:
+	for book in range(5):
+		var game = fixture(true, book != 0, 10)
+		var music: AudioStreamPlayer = game.menu_music
+		if book == 4:
+			game.account.campaign_completed = PackedStringArray(Convergence.BOOK_FINALS)
+		await tree.process_frame
+		var lobby := music.get_stream_playback()
+		var browser := _open_chronicle(game)
+		require(track(music, Score.MENU_PATH, true) and music.get_stream_playback() == lobby
+			and audible_sources(game) == [music], "Campaign anthology restarts or replaces Citadel Dawn")
+		_select_book(browser, book)
+		var path: String = Score.MENU_PATH if book == 4 else Score.CAMPAIGN_PATHS[book]
+		require(track(music, path, true) and audible_sources(game) == [music]
+			and is_equal_approx(music.volume_db, Score.CAMPAIGN_PREP_DB), "Wrong background in campaign book %d" % book)
+		# Use the actual chapter controls and Back handler before opening the chapter.
+		if book < 4:
+			browser.find_child("NextChapter", true, false).pressed.emit()
+			var preview := music.get_stream_playback()
+			browser.find_child("PreviousChapter", true, false).pressed.emit()
+			require(music.get_stream_playback() == preview, "Choosing chapters restarts the same race's loop")
+			game._navigate_back()
+			require(track(music, Score.MENU_PATH, true) and audible_sources(game) == [music],
+				"Back to the anthology retains the faction's loop or overlaps scores")
+			game._navigate_back()
+			require(game.campaign_overlay == null and game.main_menu_overlay.visible
+				and track(music, Score.MENU_PATH, true), "Back to the main menu did not restore Citadel Dawn")
+			browser = _open_chronicle(game)
+			_select_book(browser, book)
+		var playback := music.get_stream_playback()
+		var chapter: int = Story.indices_for_race(book)[0]
+		_open_briefing(browser, chapter)
+		_require_voice(game, music, Score.CAMPAIGN_PREP_DB, "Intro to book %d" % book)
+		require(track(music, path, true) and music.get_stream_playback() == playback,
+			"Starting a chapter interrupts its loop or plays the wrong race theme")
+		_leave_briefing(game)
+		require(audible_sources(game) == [music] and is_equal_approx(music.volume_db, Score.CAMPAIGN_PREP_DB),
+			"Leaving the introduction does not restore preparation volume")
 		_start_wave(game)
-		game.gold[0] = 0
-		game._check_vaults()
-		require(game.phase == "END" and not game.campaign_won, "Vault defeat does not end the campaign")
-		if muted:
-			require(not game.menu_music.playing and game.menu_music.stream == null, "Defeat breaks campaign music mute")
+		require(track(music, path, true) and music.get_stream_playback() == playback and is_equal_approx(music.volume_db, Score.BATTLE_DB)
+			and audible_sources(game) == [music], "First raid restarts or replaces the book's track")
+		game._end_wave()
+		var panel = game.campaign_overlay
+		require(panel != null and panel.mode == "mid", "No mid-wave scene in book %d" % book)
+		_require_voice(game, music, Score.CAMPAIGN_PREP_DB, "Mid-scene of book %d" % book)
+		panel.skip_dialogue.pressed.emit()
+		require(game.campaign_overlay == null and is_equal_approx(music.volume_db, Score.CAMPAIGN_PREP_DB)
+			and music.get_stream_playback() == playback and audible_sources(game) == [music],
+			"Skipping narration does not restore the same race loop")
+		_start_wave(game)
+		require(music.get_stream_playback() == playback and is_equal_approx(music.volume_db, Score.BATTLE_DB),
+			"Wave two does not carry the same race loop")
+		if book < 4:
+			await _require_loop(music, path)
+		if book == 0:
+			# Settle the actual survival objective at its final wave.
+			game.wave = int(game.campaign_state.mission["waves"])
+			game._end_wave()
+			panel = game.campaign_overlay
+			require(game.campaign_won and is_instance_valid(game.finale_reveal) and track(music, Score.WIN_PATH, false)
+				and audible_sources(game) == [music], "Campaign victory does not replace the race loop with one licensed cue")
+			require(panel.dialogue_voice.stream_paused and is_equal_approx(music.volume_db, Score.RESULT_DB),
+				"Paused speech under the victory reveal still ducks the score")
+			game.finale_reveal.dismiss()
+			_require_voice(game, music, Score.RESULT_DB, "Epilogue after the victory reveal")
+			var outro_playback := music.get_stream_playback()
+			panel.skip_dialogue.pressed.emit()
+			require(is_equal_approx(music.volume_db, Score.RESULT_DB) and music.get_stream_playback() == outro_playback,
+				"Skipping the epilogue restarts music or leaves it ducked")
 		else:
-			require(track(game.menu_music, Score.LOSS_PATH, false), "Campaign loss lacks its one-shot")
+			game.gold[0] = 0
+			game._check_vaults()
+			require(game.phase == "END" and not game.campaign_won and track(music, Score.LOSS_PATH, false)
+				and audible_sources(game) == [music], "Campaign %d defeat overlaps music or misses its licensed cue" % book)
+		await close(game)
+
+func _muted_campaign() -> void:
+	var game = fixture(false, true, 10)
+	var music: AudioStreamPlayer = game.menu_music
+	var browser := _open_chronicle(game)
+	_select_book(browser, 3)
+	_open_briefing(browser, Story.indices_for_race(3)[0])
+	var voice: AudioStreamPlayer = game.campaign_overlay.dialogue_voice
+	require(music.stream_paused and audible_sources(game) == [voice],
+		"Music-off does not mute the faction's track, or mutes independent voice-overs")
+	_leave_briefing(game)
+	_start_wave(game)
+	require(music.stream_paused and audible_sources(game).is_empty(), "A campaign raid overrides persisted mute")
+	game.gold[0] = 0
+	game._check_vaults()
+	require(game.phase == "END" and not music.playing and music.stream == null,
+		"Defeat breaks campaign music mute")
+	await close(game)
+
+func _campaign_transfer() -> void:
+	# Continue/retry enters a fresh game via this exact scene launch metadata.
+	# There must be no Citadel fragment before the deferred chapter opens.
+	var chapter: int = Story.indices_for_race(1)[0]
+	tree.set_meta(Game.CAMPAIGN_LAUNCH_META, chapter)
+	var game = fixture()
+	var music: AudioStreamPlayer = game.menu_music
+	require(not music.playing and music.stream == null, "Scene transfer briefly starts the lobby music")
+	await tree.process_frame
+	await tree.process_frame
+	require(game.campaign_index == chapter and track(music, Score.CAMPAIGN_PATHS[1], true),
+		"Scene transfer doesn't select the newly loaded chapter's race track")
+	await close(game)
+
+func _missing_scores() -> void:
+	# Opt-in test in an isolated checkout with all score Oggs omitted. Leave
+	# the real speech packs in place; voice-overs are independent of score files.
+	for won in [false, true]:
+		var game = fixture()
+		var music: AudioStreamPlayer = game.menu_music
+		require(music.stream == null and audible_sources(game).is_empty(), "Missing menu Ogg plays a fallback score")
+		var browser := _open_chronicle(game)
+		_select_book(browser, 0)
+		_open_briefing(browser, 0)
+		var voice: AudioStreamPlayer = game.campaign_overlay.dialogue_voice
+		require(music.stream == null and audible_sources(game) == [voice] and voice.stream is AudioStreamMP3,
+			"Missing faction Ogg plays a fallback or disables real recorded narration")
+		_leave_briefing(game)
+		_start_wave(game)
+		require(music.stream == null and audible_sources(game).is_empty(), "Campaign starts a fallback during combat")
+		if won:
+			game.wave = int(game.campaign_state.mission["waves"])
+			game._end_wave()
+		else:
+			game.gold[0] = 0
+			game._check_vaults()
+		require(game.phase == "END" and game.campaign_won == won and music.stream == null and not music.playing,
+			"Missing campaign outcome Ogg starts a legacy synth or another score")
+		await close(game)
+	for draw in [false, true]:
+		var game = fixture()
+		var music: AudioStreamPlayer = game.menu_music
+		_open_duel(game)
+		require(music.stream == null and audible_sources(game).is_empty(), "Missing duel score plays a prep fallback")
+		_start_wave(game)
+		require(music.stream == null and audible_sources(game).is_empty(), "Missing duel score plays a raid fallback")
+		game.gold[0] = 0
+		if draw: game.gold[1] = 0
+		game._check_vaults()
+		await tree.process_frame
+		require(game.result_overlay.score_player.stream == null and audible_sources(game).is_empty(),
+			"Missing duel outcome Ogg or draw plays a fallback")
 		await close(game)

@@ -12,6 +12,11 @@ func _fail(reason: String) -> void:
 	quit(1)
 
 func _run() -> void:
+	if "--missing-scores" in OS.get_cmdline_user_args():
+		var checks := MatchMusicChecks.new()
+		var ok := await checks.run(self, true)
+		quit(0 if ok else 1)
+		return
 	var scene := load("res://main.tscn") as PackedScene
 	if scene == null:
 		_fail("Cannot load Vault Wars")

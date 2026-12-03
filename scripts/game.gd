@@ -148,7 +148,7 @@ var special_animation_atlases: Dictionary = {}
 var void_animation_atlases: Dictionary = {}
 const GOBLIN_ACTIONS := ["idle", "walk", "attack", "hit", "death", "deposit", "carry"]
 const GOBLIN_ACTION_FPS := [5.0, 11.0, 12.0, 12.0, 12.0, 12.0, 11.0]
-var menu_music: AudioStreamPlayer # Also carries the active battle or campaign-result score.
+var menu_music: AudioStreamPlayer # Single score player across the lobby, chronicles and battles.
 var battle_score_started := false
 var quick_play_score_active := false
 var performance_label: Label
@@ -291,10 +291,13 @@ func _ready() -> void:
 			if void_tex != null and void_tex.get_size() == Vector2(1024, 768):
 				void_animation_atlases[name] = void_tex
 	menu_music = AudioStreamPlayer.new()
-	menu_music.name = "EnchantedMenuScore"
+	menu_music.name = "MatchScore"
 	add_child(menu_music)
-	if not tutorial_mode:
-		_play_match_score(MatchMusic.menu(), MatchMusic.MENU_DB)
+	# Continue/retry and the return to a chronicle open deferred; don't play
+	# a fragment of the lobby track while the new scene is being built.
+	var launch_chapter := int(get_tree().get_meta(CAMPAIGN_LAUNCH_META, -1))
+	if not tutorial_mode and not get_tree().has_meta(CAMPAIGN_MENU_META) and not StoryCampaign.unlocked(account, launch_chapter):
+		_restore_lobby_score()
 	original_png_ui = ornate_ui.has_original_art()
 	# Functional native Godot HUD. The full-screen concept painting is a style
 	# reference only: every control below is a real button with a real handler.
@@ -580,13 +583,15 @@ func _show_main_menu() -> void:
 	main_menu_overlay.z_index = 90
 	add_child(main_menu_overlay)
 
-func _play_match_score(track: AudioStream, volume: float) -> void:
+func _play_match_score(track: AudioStreamOggVorbis, volume: float) -> void:
 	if not is_instance_valid(menu_music):
 		return
-	menu_music.stop()
-	menu_music.stream = track
 	menu_music.volume_db = volume
-	if track != null:
+	if menu_music.stream != track:
+		menu_music.stop()
+		menu_music.stream = track
+	# Browsing, briefing and waves can share one loop without seeking back.
+	if track != null and not menu_music.playing:
 		menu_music.play()
 		menu_music.stream_paused = not presentation.music_enabled
 
@@ -602,15 +607,15 @@ func _enter_quick_play_score() -> void:
 	if quick_play_score_active or campaign_index >= 0 or tutorial_mode or not is_instance_valid(menu_music):
 		return
 	quick_play_score_active = true
-	# Switch at the Quick Play action, not the first raid. Missing Ogg means
-	# silence here, never a return to the menu synth outside the lobby.
+	# Switch at the Quick Play action, not the first raid.
 	_play_match_score(MatchMusic.battle(), MatchMusic.PREP_DB)
 
 func _restore_lobby_score() -> void:
-	if not quick_play_score_active:
-		return
 	quick_play_score_active = false
 	_play_match_score(MatchMusic.menu(), MatchMusic.MENU_DB)
+
+func _set_campaign_score(book: int, gain_db: float = MatchMusic.CAMPAIGN_PREP_DB) -> void:
+	_play_match_score(MatchMusic.campaign(book), gain_db)
 
 func _start_battle_score() -> void:
 	if not is_instance_valid(menu_music):
@@ -618,14 +623,9 @@ func _start_battle_score() -> void:
 	if campaign_index < 0:
 		_enter_quick_play_score()
 		menu_music.volume_db = MatchMusic.BATTLE_DB
-		battle_score_started = true
-		return
-	if wave != 1 or battle_score_started:
-		return
+	else:
+		_set_campaign_score(StoryCampaign.book_for(campaign_index), MatchMusic.BATTLE_DB)
 	battle_score_started = true
-	var track := MatchMusic.battle()
-	if track != null:
-		_play_match_score(track, MatchMusic.BATTLE_DB)
 
 func _open_campaign() -> void:
 	if phase != "SELECT" or is_instance_valid(campaign_overlay) or tutorial_mode:
@@ -648,7 +648,7 @@ func _present_campaign(mode: String, won: bool = false) -> void:
 	if mode == "result":
 		_hold_finale_panel(panel, panel.dialogue_voice)
 
-func _close_campaign_overlay() -> void:
+func _close_campaign_overlay(return_to_lobby: bool = true) -> void:
 	if not is_instance_valid(campaign_overlay):
 		return
 	var was_menu: bool = campaign_overlay.mode == "menu"
@@ -656,15 +656,17 @@ func _close_campaign_overlay() -> void:
 	campaign_overlay = null
 	remove_child(panel)
 	panel.queue_free()
-	if was_menu:
+	if was_menu and return_to_lobby:
+		_restore_lobby_score()
 		_restore_lobby()
 
 func _start_campaign(index: int) -> void:
 	if phase != "SELECT" or not StoryCampaign.unlocked(account, index):
 		return
-	_close_campaign_overlay()
+	_close_campaign_overlay(false)
 	var mission: Dictionary = StoryCampaign.chapter_data(account, index)
 	campaign_index = index
+	_set_campaign_score(StoryCampaign.book_for(index))
 	account.remember_campaign(str(mission["id"]))
 	campaign_delivered = 0
 	campaign_state = CampaignRuntime.new(index, mission, account.campaign_choices)
@@ -2109,8 +2111,11 @@ func _end_wave() -> void:
 	ability_used = false
 	bot_ability_used = false
 	phase = "PREP"
-	if quick_play_score_active and is_instance_valid(menu_music):
-		menu_music.volume_db = MatchMusic.PREP_DB
+	if is_instance_valid(menu_music):
+		if campaign_index >= 0:
+			menu_music.volume_db = MatchMusic.CAMPAIGN_PREP_DB
+		elif quick_play_score_active:
+			menu_music.volume_db = MatchMusic.PREP_DB
 	remaining = PREP_TIME
 	_set_message("INTEREST +%d GOLD! Protect savings or invest in your army.", [interest_last[0]])
 	if wave >= Rules.PRESSURE_START:
