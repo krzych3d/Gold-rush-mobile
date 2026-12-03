@@ -1,5 +1,5 @@
 extends PanelContainer
-## In the existing HUD layout, not on top of the arena or the attack controls.
+## Fixed HUD overlay: it does not participate in the HUD or board layout.
 ## All caller state comes from the live simulation; this node owns no timer.
 const Epic = preload("res://scripts/epic_theme.gd")
 const L10n = preload("res://scripts/localization.gd")
@@ -22,7 +22,9 @@ func _ready() -> void:
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Epic.heading(_caption, 20)
-	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Keep the strip one line tall even if a future locale has longer copy.
+	_caption.clip_text = true
+	_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(_caption)
 	_detail = Label.new()
 	_detail.name = "FinaleCueDetail"

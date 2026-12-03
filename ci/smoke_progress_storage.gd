@@ -35,8 +35,7 @@ func run() -> void:
 	game._change_language("en")
 	for _frame in 5: await process_frame
 	require(game.settings_overlay.find_child("AutomaticProgressStorage", true, false) != null, "Automatic-saving UI is missing in English")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	for key in ["account", "wallet", "wardrobe"]:
 		for suffix in ["", ".bak", ".pending"]:
 			if FileAccess.file_exists(prefix + key + suffix): DirAccess.remove_absolute(prefix + key + suffix)

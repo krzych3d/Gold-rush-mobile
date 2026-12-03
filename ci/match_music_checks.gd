@@ -6,7 +6,6 @@ const Profile = preload("res://scripts/account_progress.gd")
 const Service = preload("res://scripts/rewarded_ads.gd")
 const Provider = preload("res://ci/fixtures/fake_rewarded_provider.gd")
 const Wallet = preload("res://scripts/account_wallet.gd")
-const MENU_PATH := "res://assets/audio/enchanted_vault_theme.wav"
 var failures: PackedStringArray
 var paths: Array[String] = []
 var service
@@ -63,7 +62,7 @@ func run(scene_tree: SceneTree) -> bool:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	await tree.create_timer(0.20).timeout
 	if failures.is_empty():
-		print("Match music PASSED: one licensed Quick Play track from picker and preparation through raids, duel/campaign one-shots, silent draw, persisted mute, fake-ad callbacks and narration ducking")
+		print("Match music PASSED: licensed Tad menu loop, one licensed Quick Play track from picker and preparation through raids, duel/campaign one-shots, silent draw, persisted mute, fake-ad callbacks and narration ducking")
 	return failures.is_empty()
 
 func _open_duel(game) -> void:
@@ -88,10 +87,13 @@ func _duel_and_ads() -> void:
 	var music: AudioStreamPlayer = game.menu_music
 	await tree.process_frame
 	var prebattle: AudioStream = music.stream
-	if ResourceLoader.exists(MENU_PATH):
-		require(prebattle is AudioStreamWAV and prebattle.resource_path == MENU_PATH and prebattle.loop_mode == AudioStreamWAV.LOOP_FORWARD and music.playing, "Missing existing menu loop")
-	else:
-		require(prebattle == null, "Launching without the optional menu WAV broke the silent fallback")
+	require(track(music, Score.MENU_PATH, true) and is_equal_approx(music.volume_db, Score.MENU_DB)
+		and audible_sources(game) == [music], "Lobby fails to play the licensed Tad menu loop exclusively")
+	if prebattle != null:
+		music.seek(prebattle.get_length() - 0.06)
+		await tree.create_timer(0.32).timeout
+		require(track(music, Score.MENU_PATH, true) and music.get_playback_position() < 1.0,
+			"The menu score does not actually loop")
 	game.main_menu_overlay.find_child("StartGame", true, false).pressed.emit()
 	require(game.selection_layer != null and track(music, Score.BATTLE_PATH, true) and is_equal_approx(music.volume_db, Score.PREP_DB), "Quick Play picker still uses the lobby synth or no battle Ogg")
 	require(audible_sources(game) == [music], "Competing audio plays in the picker")

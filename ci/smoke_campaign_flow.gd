@@ -48,8 +48,7 @@ func run() -> void:
 	require(game.campaign_overlay == null and game.main_menu_overlay.visible, "Android Back cannot leave the campaign hub")
 	game.hide()
 	await _touch_scroll()
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	await _continuity()
 	_rules()
 	for suffix in ["", ".bak", ".pending"]:
@@ -100,8 +99,7 @@ func _continuity() -> void:
 	game = current_scene
 	var browser = game.campaign_overlay.find_child("CampaignBrowser", true, false)
 	require(browser.race == 0 and browser.chapter == 1, "Returning to chapters forgets the selected story and next mission")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	for suffix in ["", ".bak", ".pending"]:
 		var path: String = "user://account_progress.cfg" + suffix
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)

@@ -12,6 +12,7 @@ var drawer_button: Button
 var enemy_gold: Label
 var summary_button: Button
 var header: MarginContainer
+var finale_cue: PanelContainer
 var overview := true
 var drawer_open := false
 var follow_action := false
@@ -27,6 +28,8 @@ var command_top := 0.0
 var usable := Rect2()
 var layout_pending := false
 # Visual-only events; currency and combat state are always committed in game.gd.
+const FINALE_CUE_HEIGHT := 36.0
+const FINALE_CUE_GAP := 6.0
 const GOLD_FLIGHT_SECONDS := 0.85
 const VAULT_FLASH_SECONDS := 0.45
 var gold_flights: Array[Dictionary] = []
@@ -150,6 +153,13 @@ func _build_header() -> void:
 	game.map_mode_button.hide()
 	game.performance_label.reparent(column)
 
+func mount_finale_cue(cue: PanelContainer) -> void:
+	# Sibling of the HUD, never a member of its VBox minimum-size calculation.
+	finale_cue = cue
+	finale_cue.z_index = header.z_index
+	add_child(finale_cue)
+	_queue_layout()
+
 func _queue_layout() -> void:
 	if not layout_pending:
 		layout_pending = true
@@ -180,8 +190,19 @@ func _layout() -> void:
 	var map_top: float = usable.position.y + (144.0 if landscape else 156.0)
 	if game.campaign_index >= 0:
 		map_top += 64.0 if landscape else 34.0
-	# Reserve the actual wrapped HUD height, without a large empty portrait gap.
-	map_top = maxf(map_top, header.position.y + header.get_combined_minimum_size().y + 12.0)
+	var header_bottom: float = header.position.y + header.get_combined_minimum_size().y
+	if game.tutorial_mode:
+		# The guided sandbox never shows finale alerts; retain its board and
+		# arsenal geometry so the coach's tap targets remain reachable.
+		map_top = maxf(map_top, header_bottom + 12.0)
+	else:
+		# Reserve a fixed strip regardless of alert visibility, text or animation.
+		# Its overlay has no say in minimum sizes; updates never relayout the board.
+		var reserved_height := FINALE_CUE_HEIGHT + FINALE_CUE_GAP * 2.0
+		map_top = maxf(map_top, header_bottom + reserved_height)
+		if is_instance_valid(finale_cue):
+			finale_cue.position = Vector2(header.position.x, map_top - FINALE_CUE_HEIGHT - FINALE_CUE_GAP)
+			finale_cue.size = Vector2(hud_width, FINALE_CUE_HEIGHT)
 	var map_bottom: float = usable.end.y - 116.0
 	if landscape:
 		game.battlefield_frame.position = Vector2(usable.position.x + 10, map_top)
