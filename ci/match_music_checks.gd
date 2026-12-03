@@ -96,23 +96,22 @@ func _require_loop(player: AudioStreamPlayer, path: String) -> void:
 	if not track(player, path, true):
 		require(false, "Cannot verify an incorrect or missing loop: " + path)
 		return
-	var playback := player.get_stream_playback()
 	var length := player.stream.get_length()
-	# Ogg playback is mixed asynchronously. Don't seek in the same frame
-	# that creates it, and actually observe the end before counting a wrap.
+	# The mixer is asynchronous; wait before seeking. Godot 4.2 starts a
+	# new playback on seek, so track that decoder only after it reaches EOF.
 	await tree.create_timer(0.18).timeout
 	player.seek(length - 0.75)
-	var near_end := false
+	var seeking_playback: AudioStreamPlayback
 	var wrapped := false
 	for probe in 32:
 		await tree.create_timer(0.08).timeout
 		var position := player.get_playback_position()
 		if position >= length - 1.25:
-			near_end = true
-		elif near_end and position < 2.0:
-			wrapped = true
+			seeking_playback = player.get_stream_playback()
+		elif seeking_playback != null and position < 2.0:
+			wrapped = player.get_stream_playback() == seeking_playback
 			break
-	require(wrapped and track(player, path, true) and player.get_stream_playback() == playback,
+	require(wrapped and track(player, path, true),
 		"Ogg does not wrap at the end of playback: " + path)
 
 func _duel_and_ads() -> void:
