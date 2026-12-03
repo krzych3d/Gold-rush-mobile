@@ -47,10 +47,10 @@ func _run() -> void:
 	var mission_ids: Array = Story.MISSIONS.map(func(mission): return mission["id"])
 	for race in 4:
 		var options := Skins.for_race(race)
-		require(options.size() == 5, "Wardrobe parity broken for race %d" % race)
+		require(options.size() == 6, "Wardrobe parity broken for race %d" % race)
 		var rewarded: Array = options.filter(func(option): return option.has("mission"))
 		var paid: Array = options.filter(func(option): return int(option.get("price", 0)) > 0)
-		require(rewarded.size() == 1 and paid.size() == 3, "Expected one book reward and three paid outfits per race")
+		require(rewarded.size() == 1 and paid.size() == 4, "Expected one book reward and four paid outfits per race")
 		if rewarded.size() == 1:
 			var chapters: Array = Story.indices_for_race(race)
 			require(not chapters.is_empty() and Story.MISSIONS[chapters.back()]["id"] == rewarded[0]["mission"], "Reward must come from the race's last chapter")
@@ -61,7 +61,7 @@ func _run() -> void:
 		button.pressed.emit()
 		await _settle()
 		var choices = menu.find_child("CostumeChoices", true, false)
-		require(choices != null and choices.get_child_count() == 5, "Mobile wardrobe must show five options per race")
+		require(choices != null and choices.get_child_count() == 6, "Mobile wardrobe must show six options per race")
 		for option in options:
 			var id: String = option["id"]
 			require(Skins.valid_for(id, race), "Wardrobe accidentally shows an ineligible skin: " + id)
@@ -80,5 +80,5 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	if failures == 0:
-		print("Wardrobe parity PASSED: five per faction, live mobile controls, existing IDs and campaign unlocks")
+		print("Wardrobe parity PASSED: six per faction, live mobile controls, existing IDs and campaign unlocks")
 	quit(0 if failures == 0 else 1)

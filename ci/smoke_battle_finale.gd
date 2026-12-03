@@ -41,15 +41,7 @@ func _stop_clock(game) -> void:
 		if child is Timer: child.stop()
 
 func _cleanup(game) -> void:
-	# Leave the headless mixer with no paused Ogg playback when this scene exits.
-	for node in game.find_children("*", "AudioStreamPlayer", true, false):
-		var player := node as AudioStreamPlayer
-		player.volume_db = -80.0
-		player.stream_paused = false
-		player.stop()
-		player.stream = null
-	game.queue_free()
-	await settle()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 
 func _resize(game, dimensions: Vector2i) -> void:
 	root.size = dimensions

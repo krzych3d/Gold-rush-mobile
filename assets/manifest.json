@@ -56,6 +56,15 @@
       "git_blob_sha1": "709b185a6899113e2f6ebcfa11512ae0c77f988d",
       "sha256": "ba5c3b6887b55ca9386e6375d368ea2d84e749b387ddd33f5b72f32c2415a02a"
     },
+    "assets/branding/vault_wars_godot_boot.png": {
+      "bytes": 47813,
+      "git_blob_sha1": "5a7f7c70d92a78318481ac5f4ce0f7e3751177e7",
+      "sha256": "41d1fa1a638551147fe22407f712740df9a8707d3b2030ff24bd72928a3d2a5c",
+      "size": [
+        720,
+        384
+      ]
+    },
     "assets/branding/vault_wars_icon.png": {
       "bytes": 416661,
       "git_blob_sha1": "354af7098f0949b26fccbeb6f81911f8b092b089",
@@ -345,6 +354,81 @@
         1024,
         768
       ]
+    },
+    "assets/epic/skins/festival/bog_court_goblin_carrier.webp": {
+      "bytes": 675470,
+      "git_blob_sha1": "1839b9fc82fa2f47a6a4e71470f3f3da37ce2ab2",
+      "sha256": "a562f1682b81efd78de6dd2927e1354eaec3ba3a26e29832b6f24a531d6f5389"
+    },
+    "assets/epic/skins/festival/bog_court_goblin_defender.webp": {
+      "bytes": 648200,
+      "git_blob_sha1": "03e79b2b09bef3caf566bba1c6bd40fd8ac53469",
+      "sha256": "a381d66fb14fcd89ceebbfd533c682df4ba136c3f3d24c220d591b6f085395d3"
+    },
+    "assets/epic/skins/festival/bog_court_goblin_raider.webp": {
+      "bytes": 558664,
+      "git_blob_sha1": "860f0d9aa05686695a9307f25caf3cdb89113ffd",
+      "sha256": "9e81df7b0217cafd5bdd57ff702e78fd6b5fd34f984f2781107f2d4fc249cdfc"
+    },
+    "assets/epic/skins/festival/bog_court_goblin_saboteur.webp": {
+      "bytes": 589968,
+      "git_blob_sha1": "20fb2f6c4a3674f1801157f947367c7619779d06",
+      "sha256": "b1dd35544f531a8ebf8a7451b1a1a446f63bb5337e086eb64ffd6e7828a882f6"
+    },
+    "assets/epic/skins/festival/brew_brigade_arcane_mage.webp": {
+      "bytes": 615506,
+      "git_blob_sha1": "a98d48ec54a197b566de8429d0e0e0ee5e88ae7c",
+      "sha256": "f0b629672ac894fe093ef85492d132c297338c62b4c027746ee3f3913f76d534"
+    },
+    "assets/epic/skins/festival/brew_brigade_dwarf_carrier.webp": {
+      "bytes": 679932,
+      "git_blob_sha1": "d59bfeea0ccc2778fd126c5771e9e94cba8ed815",
+      "sha256": "98b67ef6b2595bba816a8e71e7c201b42db647fa0189a03fbc73f07184b7114f"
+    },
+    "assets/epic/skins/festival/brew_brigade_dwarf_defender.webp": {
+      "bytes": 700524,
+      "git_blob_sha1": "5f1e00e5ca14aeea5a3a9889991c8ab6fd898e02",
+      "sha256": "6d01d7408f4260f69b54fb6922186c01a2be931e788190e40823328c8ad1ad94"
+    },
+    "assets/epic/skins/festival/lantern_legion_void_collector.webp": {
+      "bytes": 727320,
+      "git_blob_sha1": "827b455716dd45d4d72be882358a704e32838448",
+      "sha256": "902ab35d23fae83c876cf84a8f61b7413e400c330177f84ce33e732fcd08366f"
+    },
+    "assets/epic/skins/festival/lantern_legion_void_sentinel.webp": {
+      "bytes": 580308,
+      "git_blob_sha1": "fca35e901869cdafec432232f19ab887f219db5c",
+      "sha256": "4b9b00f926fb3b760ffb90e1400281ca79c2a775ba6de665f9a269f63071ca9b"
+    },
+    "assets/epic/skins/festival/lantern_legion_void_stalker.webp": {
+      "bytes": 521180,
+      "git_blob_sha1": "4fdccf1ed50a8f68ebbd919a088b1dd02758e765",
+      "sha256": "c7ef37f28908673f1b32152a31041df98b3e544e16a76bd573b0ef8e06ab7b6d"
+    },
+    "assets/epic/skins/festival/lantern_legion_void_weaver.webp": {
+      "bytes": 801452,
+      "git_blob_sha1": "8b0ea7ac0cc6c87d6e9310ad85007d3195822323",
+      "sha256": "1ae5fca7133338c32b218a24a2f2b9a7ddfacc18731c384486c2575751d60340"
+    },
+    "assets/epic/skins/festival/morel_masquerade_elf_carrier.webp": {
+      "bytes": 527170,
+      "git_blob_sha1": "2a3b724666213ee43ae8096e2f9ec3f79b5f9e2b",
+      "sha256": "350a42f18736df540d959c4ada7e5ad82a705c2cade2801152f563a5c79fef93"
+    },
+    "assets/epic/skins/festival/morel_masquerade_elf_defender.webp": {
+      "bytes": 736910,
+      "git_blob_sha1": "588050ea6ab361557458b5c627266777bc7b8da2",
+      "sha256": "b1259e2d83e203731342d839a61a2211f46b3ec573e81ce48309323f554aec33"
+    },
+    "assets/epic/skins/festival/morel_masquerade_elf_ranger.webp": {
+      "bytes": 753532,
+      "git_blob_sha1": "04ffda9f92fe8d70d7d6b2fbcc2a9e79df6fd440",
+      "sha256": "4ea5542e09d51af82a3d632d4021cc4763595803512362b4f3dfc7c535956efc"
+    },
+    "assets/epic/skins/festival/morel_masquerade_elf_saboteur.webp": {
+      "bytes": 631226,
+      "git_blob_sha1": "d879cf7ff31ec595d88758bfa2f4b302b18cc316",
+      "sha256": "1139ee14b843f323730ab5399e77bbfaf168447a8f32f0087e9fe4da573bdf85"
     },
     "assets/epic/skins/forgotten_collector.png": {
       "bytes": 2084091,

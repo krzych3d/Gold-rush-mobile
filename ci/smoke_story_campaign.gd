@@ -200,8 +200,7 @@ func _test_ui() -> void:
 			for _frame in 4: await process_frame
 			require(game.battle_shell.header.get_global_rect().end.y <= game.battlefield_frame.get_global_rect().position.y + 1, "Campaign HUD overlaps the map")
 			require(game.gold == saved_gold, "Orientation changes campaign resources")
-		game.queue_free()
-		await process_frame
+		await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 
 func _test_dialogue_controls() -> void:
 	var account_path := save_path + "-voices"
@@ -251,8 +250,7 @@ func _test_dialogue_controls() -> void:
 	panel = game.campaign_overlay
 	require(game.account.campaign_choices.get("dwarf_refugees") == "hidden" and panel.dialogue_voice.stream is AudioStreamMP3, "Selecting an ending after skip does not play the saved choice's scene")
 	game._close_campaign_overlay()
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	DirAccess.remove_absolute(preferences_path)
 	for suffix in ["", ".bak", ".pending"]:
 		DirAccess.remove_absolute(account_path + suffix)
@@ -326,8 +324,7 @@ func _test_reading_flow() -> void:
 			var text: String = game.campaign_overlay.pages_text[0]
 			require(text.contains("Otworzyłeś" if language == "pl" else "You opened") if choice == "open" else text.contains("Ukryłeś" if language == "pl" else "You hid"), "Siege recap omits the player's actual saved decision")
 			game._close_campaign_overlay()
-		game.queue_free()
-		await process_frame
+		await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 
 func _test_goblin_rules() -> void:
 	var heist: int = Story.index_for_id("goblin_contract")

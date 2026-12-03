@@ -17,10 +17,10 @@ var surface: Control
 var background: ColorRect
 var center: CenterContainer
 var column: VBoxContainer
-var creator_card: VBoxContainer
 var loading_card: VBoxContainer
 var emblem: TextureRect
 var heading: Label
+var loading_title: Label
 var author: Label
 var status: Label
 var progress: ProgressBar
@@ -76,34 +76,30 @@ func _build() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(column)
 
-	creator_card = VBoxContainer.new()
-	creator_card.name = "StudioIdentity"
-	creator_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	creator_card.add_theme_constant_override("separation", 2)
-	column.add_child(creator_card)
 	emblem = TextureRect.new()
 	emblem.name = "StudioEmblem"
 	emblem.texture = Brand.EMBLEM
 	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	creator_card.add_child(emblem)
-	heading = _label(creator_card, "DRAGONFORGE", 44, Color("ffd5c1"))
-	heading.name = "StudioName"
-	heading.add_theme_font_override("font", Brand.FONT)
-	var suffix := _label(creator_card, "S T U D I O", 18, Color("ee7753"))
-	suffix.add_theme_font_override("font", Brand.FONT)
-	author = _label(creator_card, Brand.credit(preferences.language), 20, Color("e7dedb"))
-	author.name = "CreatorCredit"
+	column.add_child(emblem)
 
 	loading_card = VBoxContainer.new()
 	loading_card.name = "VaultWarsLoading"
 	loading_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(loading_card)
-	var title := _label(loading_card, "VAULT WARS", 44, Color("f5d894"))
-	title.add_theme_font_override("font", Brand.FONT)
+	loading_title = _label(loading_card, "VAULT WARS", 44, Color("f5d894"))
+	loading_title.add_theme_font_override("font", Brand.FONT)
 	_label(loading_card, "◆       ✦       ◆", 16, Color("b76d42"))
 	loading_card.hide()
+
+	# Keep the crest and both credits on the shared surface during skip
+	# and menu setup; only the secondary Vault Wars title changes.
+	heading = _label(column, Brand.STUDIO, 34, Color("ffd2a9"))
+	heading.name = "StudioName"
+	heading.add_theme_font_override("font", Brand.FONT)
+	author = _label(column, Brand.credit(preferences.language), 22, Color("f2e7dd"))
+	author.name = "CreatorCredit"
 
 	progress = ProgressBar.new()
 	progress.name = "StartupLoadProgress"
@@ -155,9 +151,16 @@ func _layout() -> void:
 	if safe.size.x < 1.0 or safe.size.y < 1.0: return
 	var compact: bool = safe.size.y < 500.0
 	column.custom_minimum_size.x = minf(500.0, safe.size.x - 32.0)
-	emblem.custom_minimum_size.y = clampf(minf(safe.size.y * (0.23 if compact else 0.32), safe.size.x * 0.54), 46.0, 250.0)
-	heading.add_theme_font_size_override("font_size", clampi(int(safe.size.x / 12.5), 18, 30 if compact else 44))
-	author.add_theme_font_size_override("font_size", 16 if compact else 20)
+	if loading_card.visible:
+		emblem.custom_minimum_size.y = clampf(minf(safe.size.y * (0.20 if compact else 0.21), safe.size.x * 0.34), 52.0, 156.0)
+	else:
+		emblem.custom_minimum_size.y = clampf(minf(safe.size.y * (0.23 if compact else 0.32), safe.size.x * 0.54), 46.0, 250.0)
+	var studio_size := clampi(int(safe.size.x / 15.0), 17, 26 if compact else 34)
+	if loading_card.visible:
+		studio_size = mini(studio_size, 29)
+	heading.add_theme_font_size_override("font_size", studio_size)
+	loading_title.add_theme_font_size_override("font_size", clampi(int(safe.size.x / 11.0), 22, 38 if compact else 49))
+	author.add_theme_font_size_override("font_size", 19 if compact else 23)
 	engine_logo.custom_minimum_size.y = 28 if compact else 42
 	skip.size = Vector2(minf(320, safe.size.x - 32), 52)
 	skip.position = Vector2(safe.get_center().x - skip.size.x * 0.5, safe.end.y - 62)
@@ -204,7 +207,6 @@ func _loading_failed() -> void:
 	set_process(true)
 
 func _show_loading() -> void:
-	creator_card.hide()
 	loading_card.show()
 	skip.hide()
 	_layout()

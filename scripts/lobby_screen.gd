@@ -45,8 +45,14 @@ var filtered_entries: Array[Dictionary] = []
 var quality_caption: Label
 var race_role := 0
 var codex_pages: BoxContainer
-var battlefield_choice: OptionButton
+var battlefield_choice: Button
+var battlefield_dialog: Control
+var battlefield_panel: PanelContainer
 var battlefield_preview: TextureRect
+var battlefield_title: Label
+var battlefield_position: Label
+var battlefield_confirm: Button
+var battlefield_pending := 0
 var race_pages: BoxContainer
 var race_choices: GridContainer
 var race_start_row: BoxContainer
@@ -400,6 +406,8 @@ func rebuild_language() -> void:
 	if mode == "home" and is_instance_valid(account_badge) and not account_badge.visual_done:
 		game.pending_account_reward = game._remaining_account_reward(account_badge)
 	var retained_language_focus: bool = is_instance_valid(language_picker) and language_picker.has_choice_focus()
+	if mode == "race":
+		close_battlefield_picker()
 	var retained_race := focus_race
 	var retained_entry := focus_entry
 	var retained_category: int = category_filter.selected if is_instance_valid(category_filter) else 0
@@ -547,38 +555,153 @@ func _build_races() -> void:
 	select_race(game.selected_race)
 
 func _build_battlefield_picker(parent: Node) -> void:
+	battlefield_choice = _button(parent, "", "BattlefieldSelection", _open_battlefield_picker)
+	battlefield_choice.custom_minimum_size.y = 58
+	_update_battlefield_button()
+
+func _update_battlefield_button() -> void:
+	var index := Battlefields.index(game.presentation.battlefield)
+	var pattern := TutorialLessons.text(["Plansza: %s  ›", "Map: %s  ›"])
+	battlefield_choice.text = pattern % L10n.t(Battlefields.TITLES[index])
+	battlefield_choice.tooltip_text = battlefield_choice.text
+	Epic._fit_button(battlefield_choice)
+
+func _open_battlefield_picker() -> void:
+	if is_instance_valid(battlefield_dialog):
+		return
+	battlefield_pending = Battlefields.index(game.presentation.battlefield)
+	battlefield_dialog = Control.new()
+	battlefield_dialog.name = "BattlefieldModal"
+	battlefield_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	battlefield_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(battlefield_dialog)
+
+	var dim := ColorRect.new()
+	dim.color = Color("03060bd9")
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battlefield_dialog.add_child(dim)
+
+	battlefield_panel = PanelContainer.new()
+	battlefield_panel.name = "BattlefieldPanel"
+	battlefield_panel.add_theme_stylebox_override("panel", Epic.panel(18))
+	battlefield_dialog.add_child(battlefield_panel)
+
+	var pages := VBoxContainer.new()
+	pages.add_theme_constant_override("separation", 8)
+	battlefield_panel.add_child(pages)
+	var header := _label(TutorialLessons.text(["WYBIERZ PLANSZĘ", "CHOOSE A MAP"]), 24, GOLD)
+	header.autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pages.add_child(header)
+
 	var frame := PanelContainer.new()
-	frame.name = "BattlefieldSelection"
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var trim := Epic.panel()
-	trim.set_content_margin_all(8)
+	frame.name = "BattlefieldArtworkFrame"
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var trim := StyleBoxFlat.new()
+	trim.bg_color = Color("080d17")
+	trim.border_color = Color("997140")
+	trim.set_border_width_all(1)
+	trim.set_corner_radius_all(4)
+	trim.set_content_margin_all(4)
 	frame.add_theme_stylebox_override("panel", trim)
-	parent.add_child(frame)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	frame.add_child(row)
-	battlefield_preview = _image(Battlefields.PATHS[Battlefields.index(game.presentation.battlefield)], 57)
+	pages.add_child(frame)
+	battlefield_preview = _image("", 80)
 	battlefield_preview.name = "BattlefieldPreview"
-	battlefield_preview.custom_minimum_size.x = 112
-	battlefield_preview.size_flags_horizontal = Control.SIZE_FILL
-	row.add_child(battlefield_preview)
-	var map_label := _label(TutorialLessons.text(["PLANSZA", "BATTLEFIELD"]), 16, GOLD)
-	map_label.size_flags_horizontal = Control.SIZE_FILL
-	map_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	map_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(map_label)
-	battlefield_choice = OptionButton.new()
-	battlefield_choice.name = "BattlefieldChoice"
-	battlefield_choice.custom_minimum_size.y = 60
-	battlefield_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for title in Battlefields.TITLES:
-		battlefield_choice.add_item(L10n.t(title))
-	battlefield_choice.selected = Battlefields.index(game.presentation.battlefield)
-	row.add_child(battlefield_choice)
-	Epic.option(battlefield_choice, 20)
-	battlefield_choice.item_selected.connect(func(index: int) -> void:
-		game._set_battlefield(Battlefields.IDS[index])
-		battlefield_preview.texture = game.epic_battlefield_texture)
+	battlefield_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.add_child(battlefield_preview)
+
+	battlefield_title = _label("", 23, GOLD)
+	battlefield_title.name = "BattlefieldTitle"
+	battlefield_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	battlefield_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	battlefield_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pages.add_child(battlefield_title)
+	var navigation := HBoxContainer.new()
+	navigation.add_theme_constant_override("separation", 8)
+	pages.add_child(navigation)
+	var previous := _button(navigation, TutorialLessons.text(["‹ Poprzednia", "‹ Previous"]), "PreviousBattlefield", _browse_battlefield.bind(-1))
+	battlefield_position = _label("", 18)
+	battlefield_position.name = "BattlefieldPosition"
+	battlefield_position.autowrap_mode = TextServer.AUTOWRAP_OFF
+	battlefield_position.size_flags_horizontal = Control.SIZE_FILL
+	battlefield_position.custom_minimum_size.x = 50
+	battlefield_position.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	battlefield_position.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	navigation.add_child(battlefield_position)
+	var next := _button(navigation, TutorialLessons.text(["Następna ›", "Next ›"]), "NextBattlefield", _browse_battlefield.bind(1))
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	pages.add_child(actions)
+	var cancel := _button(actions, TutorialLessons.text(["Anuluj", "Cancel"]), "CancelBattlefield", close_battlefield_picker)
+	battlefield_confirm = _button(actions, TutorialLessons.text(["Wybierz planszę", "Use this map"]), "ApplyBattlefield", _confirm_battlefield, true)
+	for button in [previous, next, cancel, battlefield_confirm]:
+		button.custom_minimum_size.y = 54
+	# Keep keyboard and controller focus within the four modal controls.
+	previous.focus_neighbor_left = previous.get_path_to(next)
+	previous.focus_neighbor_right = previous.get_path_to(next)
+	next.focus_neighbor_left = next.get_path_to(previous)
+	next.focus_neighbor_right = next.get_path_to(previous)
+	cancel.focus_neighbor_left = cancel.get_path_to(battlefield_confirm)
+	cancel.focus_neighbor_right = cancel.get_path_to(battlefield_confirm)
+	battlefield_confirm.focus_neighbor_left = battlefield_confirm.get_path_to(cancel)
+	battlefield_confirm.focus_neighbor_right = battlefield_confirm.get_path_to(cancel)
+	var cycle: Array[Button] = [previous, next, cancel, battlefield_confirm]
+	for index in cycle.size():
+		var button := cycle[index]
+		button.focus_next = button.get_path_to(cycle[(index + 1) % cycle.size()])
+		button.focus_previous = button.get_path_to(cycle[posmod(index - 1, cycle.size())])
+		var across := button.get_path_to(cycle[(index + 2) % cycle.size()])
+		button.focus_neighbor_top = across
+		button.focus_neighbor_bottom = across
+	_refresh_battlefield_candidate()
+	_layout_battlefield_picker(MobileLayout.safe_rect(self))
+	next.grab_focus()
+
+func _browse_battlefield(delta: int) -> void:
+	battlefield_pending = posmod(battlefield_pending + delta, Battlefields.IDS.size())
+	_refresh_battlefield_candidate()
+
+func _refresh_battlefield_candidate() -> void:
+	var chosen: String = Battlefields.IDS[battlefield_pending]
+	battlefield_preview.texture = Battlefields.texture(chosen)
+	battlefield_title.text = L10n.t(Battlefields.TITLES[battlefield_pending])
+	battlefield_position.text = "%d / %d" % [battlefield_pending + 1, Battlefields.IDS.size()]
+	battlefield_confirm.disabled = battlefield_preview.texture == null
+
+func _layout_battlefield_picker(safe: Rect2) -> void:
+	if not is_instance_valid(battlefield_panel):
+		return
+	var width := minf(1050.0, safe.size.x - 24.0)
+	var height := minf(safe.size.y - 24.0, roundf(width / 2.24) + 215.0)
+	var dimensions := Vector2(width, height)
+	battlefield_panel.position = (safe.get_center() - dimensions * 0.5).round()
+	battlefield_panel.size = dimensions
+
+func _confirm_battlefield() -> void:
+	if not is_instance_valid(battlefield_dialog) or battlefield_preview.texture == null:
+		return
+	var chosen: String = Battlefields.IDS[battlefield_pending]
+	if chosen != game.presentation.battlefield:
+		game._set_battlefield(chosen)
+	_update_battlefield_button()
+	close_battlefield_picker()
+
+func close_battlefield_picker() -> bool:
+	if not is_instance_valid(battlefield_dialog):
+		return false
+	battlefield_dialog.hide()
+	battlefield_dialog.queue_free()
+	battlefield_dialog = null
+	battlefield_panel = null
+	battlefield_preview = null
+	battlefield_title = null
+	battlefield_position = null
+	battlefield_confirm = null
+	battlefield_choice.grab_focus()
+	return true
 
 func select_race(index: int) -> void:
 	if index < 0 or index >= Catalog.RACE_TITLES.size():
@@ -836,7 +959,7 @@ func _responsive_layout() -> void:
 		race_confirm.custom_minimum_size.y = 78 if short else 88
 		for child in race_navigation.get_children():
 			(child as Button).custom_minimum_size.y = 58 if short else 66
-		battlefield_choice.add_theme_font_size_override("font_size", 17 if safe.size.x < 640 else 20)
+		_layout_battlefield_picker(safe)
 		for card in race_cards:
 			card.custom_minimum_size.y = 100 if short else 128
 			var stack := card.get_child(0) as VBoxContainer

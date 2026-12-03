@@ -1,6 +1,7 @@
 extends RefCounted
 ## Per-battle state. No campaign modifiers ever enter balance_rules.gd.
 const ElfTrial = preload("res://scripts/elf_trial.gd")
+const FieldDispatch = preload("res://scripts/campaign_field_dispatch.gd")
 var elf: ElfTrial
 var mission: Dictionary
 var index := -1
@@ -133,6 +134,8 @@ func prepare(game) -> void:
 	if str(mission.get("id", "")) == "dwarf_throne" and choices.get("dwarf_refugees", "") == "open":
 		for path in 3:
 			game.guards.append({"side": 0, "lane": path, "position": 0.19, "health": game.GUARD_HP, "max_health": game.GUARD_HP, "shield": 0.0, "cooldown": 0.0})
+
+	FieldDispatch.attach(game, self, FieldDispatch)
 
 func begin_wave(game) -> void:
 	if elf != null: elf.begin_wave(game)

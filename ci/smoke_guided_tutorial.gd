@@ -212,7 +212,6 @@ func run() -> void:
 	if not require(game.remaining < remaining and not game.controls[4].disabled and game.selection_layer == null and game.gold == real_gold and game.orders == real_orders, "The original match and controls do not resume after exit, or the hub opens a new faction selection"):
 		return
 	DirAccess.remove_absolute(SETTINGS)
-	game.queue_free()
-	await frames()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	print("Guided tutorial PASSED: 15 clickable lessons in four topics and PL/EN; %d steps, %d real clicks, no countdown, action gating, outcomes, pause/repeat, seven sizes, unlocked previews and isolated XP/match state" % [visited, clicked])
 	quit(0)

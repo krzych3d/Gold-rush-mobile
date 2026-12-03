@@ -29,7 +29,7 @@ func run() -> void:
 		for suffix in ["", ".bak", ".pending"]:
 			if FileAccess.file_exists(path + suffix):
 				DirAccess.remove_absolute(path + suffix)
-	print("Campaign skins PASSED: 1584 authored cells, locks and atomic saves, campaign overrides, all roles, falls/deposits, PL/EN, portrait/landscape and unchanged simulation" if failures.is_empty() else "Campaign skins FAILED: %d" % failures.size())
+	print("Campaign skins PASSED: 2400 authored cells, locks and atomic saves, campaign overrides, all roles, falls/deposits, PL/EN, portrait/landscape and unchanged simulation" if failures.is_empty() else "Campaign skins FAILED: %d" % failures.size())
 	quit(0 if failures.is_empty() else 1)
 
 func _inventory() -> void:
@@ -40,10 +40,10 @@ func _inventory() -> void:
 		ids[skin["id"]] = true
 		for field in ["name", "lore", "type"]:
 			require(skin[field].size() == 2 and not skin[field][0].is_empty() and not skin[field][1].is_empty(), "Missing PL/EN costume copy")
-		for key in Skins.ROYAL.keys() + Skins.THREADS.keys() + Skins.ELF_BASE.keys() + ["elf_ranger"] + Skins.BLACK_SUN.keys():
+		for key in Skins.ROYAL.keys() + Skins.THREADS.keys() + Skins.GOBLIN_BASE.keys() + Skins.ELF_BASE.keys() + ["elf_ranger"] + Skins.BLACK_SUN.keys():
 			var path: String = Skins.path(str(skin["id"]), str(key))
 			if not path.is_empty(): paths[path] = true
-	require(paths.size() == 33, "Incomplete authored costume inventory")
+	require(paths.size() == 50, "Incomplete authored costume inventory")
 	var cells := 0
 	for path in paths:
 		var texture: Texture2D = load(path)
@@ -60,7 +60,7 @@ func _inventory() -> void:
 				signatures[hash(tile.get_data())] = true
 				cells += 1
 			require(signatures.size() == 8, "Repeated costume frames")
-	require(cells == 1584 and Skins.tint("restless").a < 1.0 and Skins.spectral("restless"), "Missing spectral presentation or authored cells")
+	require(cells == 2400 and Skins.tint("restless").a < 1.0 and Skins.spectral("restless"), "Missing spectral presentation or authored cells")
 
 func _persistence() -> void:
 	var profile = Profile.new(prefix + "-account")
@@ -100,12 +100,12 @@ func _persistence() -> void:
 	require(legacy_void.equipped(3, profile) == "classic" and Skins.valid_for("classic", 3), "An unselected Voidborn army does not use portrait regalia")
 	wallet.balance = 1000
 	require(wallet.buy_skin("black_sun", profile) == "saved" and legacy_void.equip(3, "black_sun", profile, wallet) == "saved" and Loadout.new(prefix + "-legacy").equipped(3, profile, wallet) == "black_sun", "An explicitly selected bronze costume was lost")
-	require(Skins.for_race(3).size() == 5, "Voidborn should expose five distinct army looks")
+	require(Skins.for_race(3).size() == 6, "Voidborn should expose six distinct army looks")
 	for role_key in Skins.BLACK_SUN:
 		var looks := {}
 		for look in Skins.for_race(3):
 			looks[Skins.path(look["id"], role_key)] = true
-		require(looks.size() == 5 and not looks.has(""), "Voidborn look or role aliases an unrelated atlas")
+		require(looks.size() == 6 and not looks.has(""), "Voidborn look or role aliases an unrelated atlas")
 	require(Skins.reward_for("void_three_witnesses").is_empty() and not Skins.available("namescribe", 3, profile, wallet), "The III gate still gives a second free Voidborn costume")
 	require(Skins.reward_for("void_last_shore") == "eclipse_witness", "The Voidborn campaign lacks a completion reward")
 	require(not Skins.available("eclipse_witness", 3, profile, wallet), "Campaign reward precedes the final chapter")
@@ -130,6 +130,8 @@ func _persistence() -> void:
 	vv.wardrobe = legacy_void
 	vv.selected_race = 3
 	profile.campaign_completed.append("dwarf_oath")
+	wallet.balance = Skins.Festival.PRICE
+	require(wallet.buy_skin("lantern_legion", profile) == "saved", "New Voidborn outfit cannot be bought with shards")
 	for look in Skins.for_race(3):
 		var id: String = look["id"]
 		vv.wardrobe.selected[3] = id

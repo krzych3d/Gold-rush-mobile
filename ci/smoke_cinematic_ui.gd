@@ -93,17 +93,7 @@ func _run() -> void:
 	if game.result_overlay.find_child("PlayAgain", true, false) == null or game.result_overlay.find_child("MainMenu", true, false) == null:
 		_fail("Result must allow replay AND returning to main menu")
 		return
-	# Ogg playback is asynchronous even with the headless audio backend.
-	# Give the scene deletion and audio mixer a turn before exiting Godot.
-	for node in game.find_children("*", "AudioStreamPlayer", true, false):
-		var player := node as AudioStreamPlayer
-		player.volume_db = -80.0
-		player.stream_paused = false
-		player.stop()
-		player.stream = null
-	game.queue_free()
-	await process_frame
-	await create_timer(0.12).timeout
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	var music_checks := MatchMusicChecks.new()
 	if not await music_checks.run(self):
 		quit(1)

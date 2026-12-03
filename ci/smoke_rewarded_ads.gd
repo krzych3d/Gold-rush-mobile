@@ -255,7 +255,7 @@ func _player_journey() -> void:
 			require(game.result_overlay.find_child("MainMenu", true, false) != null, "Result navigation requires watching an ad")
 			var navigation: Control = game.result_overlay.find_child("ResultNavigation", true, false)
 			require(navigation.get_global_rect().position.y >= 0 and navigation.get_global_rect().end.y <= dimensions.y + 0.1, "Optional advertising pushes result navigation off screen")
-	game.result_overlay.queue_free()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game.result_overlay)
 	game.result_overlay = null
 	await settle()
 	game._choose_faction(1)
@@ -267,7 +267,7 @@ func _player_journey() -> void:
 	await settle()
 	panel = game.result_overlay.find_child("DuelRewardedAd", true, false)
 	require(panel != null and not panel.watch.visible and service.wallet.balance == 65 and panel.duel_earned.text.begins_with("+5"), "A short completed defeat lacks its 5 ad-independent shards")
-	game.result_overlay.queue_free()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game.result_overlay)
 	game.result_overlay = null
 	await settle()
 	game.campaign_index = 0
@@ -289,6 +289,6 @@ func _player_journey() -> void:
 	require(service.wallet.balance == 0 and service.wallet.owns("royal_ash") and game._equipped_skin(0) == "royal_ash", "Real costume purchase/equip action loses currency or ownership")
 	game.wardrobe_overlay._equip()
 	require(service.wallet.balance == 0, "Repeated equip action charges again")
-	game.queue_free()
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	service.queue_free()
 	await process_frame

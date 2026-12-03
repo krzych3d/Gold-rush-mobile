@@ -204,8 +204,9 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 		pulse.tween_property(headline, "modulate", Color(1.0, 0.90, 0.68), 1.35)
 		pulse.tween_property(headline, "modulate", Color.WHITE, 1.35)
 	if music_enabled:
-		score_player.stream = MatchMusic.result(victory, draw)
-		score_player.play()
+		score_player.stream = MatchMusic.duel_result(victory, draw)
+		if score_player.stream != null:
+			score_player.play()
 	_update_score_pause()
 
 func set_music_enabled(value: bool) -> void:
