@@ -72,3 +72,39 @@ Wystąpiło **49 remisów**, **0 meczów bez rozstrzygnięcia po limicie kontrol
 | Adaptacja | Oszczędzanie | 0.00% |
 
 [Raport wyników i sumy kontrolne użytego kodu](Balance-Results-2026-11-20.json) zawiera zestawienia wszystkich strategii, macierze starć, profile ras i rozbicie na ziarna. Surowe starcia można odtworzyć podaną wyżej komendą; pełny raport CI pozostaje w artefakcie. Wszystkie 11 testów integracyjnych przeszło; po końcowej korekcie obrażeń wieży powtórzono test balansu, HUD i języków.
+
+## Szybkie strojenie: Balance Lab
+
+Zmień jeden parametr w JSON, a narzędzie porówna stan bieżącego checkoutu i
+wariant na **tych samych parach botów, stronach planszy i ziarnach**. Obie
+wersje używają rzeczywistych zasad gry, a nie osobnego modelu statystyk.
+Eksperyment jest wykonywany w osobnej kopii; nie modyfikuje prawdziwego kodu
+gry ani nie publikuje APK. Do rutynowych prób nie potrzebuje GitHub Actions.
+
+```sh
+python3 ci/balance_lab.py list
+python3 ci/balance_lab.py compare ci/balance_examples/carrier-cost.json --out balance-carrier
+python3 ci/balance_lab.py compare ci/balance_examples/carrier-cost.json \
+  --mode full --seeds 1701,42,9001 --out balance-carrier-full --godot /path/to/godot-4.2.2
+python3 -m unittest discover -s ci -p test_balance_lab.py
+```
+
+- **Tryb szybki**: 440 bitew na ziarno i wariant, porównuje strategie wewnątrz
+  każdej rasy. Nie mierzy przewagi jednej rasy nad drugą.
+- **Tryb pełny**: 1892 bitwy na ziarno i wariant, zestawia też rasy ze sobą.
+  Porównuje polityki zakupu i wiele kontr, nie dowolne zachowania ludzi.
+- `porownanie.md` pokazuje różnice w punktach, medianę długości, remisy,
+  przekroczenia limitu, możliwą przewagę strony oraz najsłabszą parę każdej
+  strategii. W pełnym trybie pokazuje też sześć par ras. `porownanie.csv` i dwa
+  raporty JSON pozwalają przejrzeć pojedyncze bitwy.
+- Wynik procesu: `0` oba zestawy przeszły progi, `2` co najmniej jeden zestaw
+  naruszył próg (raport nadal dostępny), `1` błąd danych lub środowiska. Te
+  progi wykrywają skrajności, nie certyfikują balansu.
+- Dopiero po akceptacji wyniku sprawdź `git apply --check balance-carrier/wariant.patch`,
+  przejrzyj różnicę i zastosuj ją ręcznie. Bez aktualizacji plików produkcyjnych
+  narzędzie niczego nie wdraża.
+
+Przykład w repo testuje zmianę ceny tragarza z 140 do 130 złota. To hipoteza,
+nie rekomendowany balans. Przed zmianą mobilnej gry rozegraj też kilka par
+przeciwko ludziom i sprawdź, czy faktycznie pozostają co najmniej dwie
+grywalne odpowiedzi na najmocniejszą taktykę.
