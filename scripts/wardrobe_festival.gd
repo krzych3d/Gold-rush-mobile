@@ -1,7 +1,7 @@
 extends RefCounted
 ## The festival looks have integrated geometry in every frame, not tints.
 ## Their price is cosmetic. None of these IDs is a campaign override/reward.
-const PRICE := 300
+const PRICE := preload("res://scripts/wardrobe_prices.gd").FESTIVAL
 const ROOT := "res://assets/epic/skins/festival/"
 const KEYS := {
 	"brew_brigade": ["dwarf_defender", "dwarf_carrier", "arcane_mage"],

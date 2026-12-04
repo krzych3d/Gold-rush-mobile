@@ -110,8 +110,10 @@ func _wallet() -> void:
 	wallet = Wallet.new(path)
 	require(wallet.balance == 50 and not wallet.load_failed, "Wallet backup recovery fails")
 	require(wallet.claim_ad_reward(match_id(3)) == "saved" and Wallet.new(path).balance == 100, "Recovered wallet cannot save")
+	var ash_price: int = int(Skins.data("royal_ash")["price"])
+	wallet.balance = ash_price - 1
 	require(wallet.buy_skin("royal_ash", account) == "insufficient" and not wallet.owns("royal_ash"), "Purchase can overdraft currency")
-	wallet.balance = 400
+	wallet.balance = ash_price
 	require(wallet.buy_skin("royal_ash", account) == "saved" and wallet.balance == 0 and wallet.owns("royal_ash"), "Purchase does not atomically debit and unlock")
 	wallet = Wallet.new(path)
 	require(wallet.balance == 0 and wallet.owns("royal_ash") and wallet.buy_skin("royal_ash", account) == "already_owned", "Restart/double tap loses purchase or charges twice")
@@ -282,7 +284,7 @@ func _player_journey() -> void:
 	game.phase = "SELECT"
 	game._show_main_menu()
 	game._open_wardrobe()
-	service.wallet.balance = 400
+	service.wallet.balance = int(Skins.data("royal_ash")["price"])
 	game.wardrobe_overlay._select_race(0)
 	game.wardrobe_overlay._select_skin("royal_ash")
 	game.wardrobe_overlay.equip_button.pressed.emit()

@@ -7,10 +7,13 @@ There is one reward of **50 memory shards** per match, credited only from the
 native SDK earned-reward callback. Closing, skipping, timing out or failing to
 load an advertisement grants nothing. Replay and menu actions remain visible.
 
-Shards buy two cosmetic palette variants in the wardrobe: Ashen Patina
-(`royal_ash`, 400) and Night Thread (`thread_night`, 350). Ownership and the debit
-share an atomic wallet write. Existing free and campaign costume unlocks keep
-their requirements; skins and shards do not change combat statistics or gold.
+Ordinary duels also award **10 shards for a win** and **5 for a loss**, without
+watching an ad; the optional reward remains 50. Each faction offers the same
+four paid costume tiers: **100 / 120 / 140 / 160 shards**. The first is ten wins
+or twenty losses; the festival look is 160 and remains optional. The base outfit
+is free and the campaign outfit still unlocks only by completing the faction
+campaign. Ownership and the debit share an atomic wallet write. Price changes
+do not modify past purchases or combat statistics.
 Confirmed rewards whose write fails can be saved again without watching a new
 ad. This pending retry survives scene changes, but cannot survive process death
 if the device refuses every write.

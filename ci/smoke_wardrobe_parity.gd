@@ -51,6 +51,10 @@ func _run() -> void:
 		var rewarded: Array = options.filter(func(option): return option.has("mission"))
 		var paid: Array = options.filter(func(option): return int(option.get("price", 0)) > 0)
 		require(rewarded.size() == 1 and paid.size() == 4, "Expected one book reward and four paid outfits per race")
+		var prices: Array = paid.map(func(option): return int(option["price"]))
+		require(prices == [100, 120, 140, 160], "Expected the same ascending price tiers in every faction")
+		require(options[0]["id"] == "classic" and options[-1].has("mission") and not options[-1].has("price"),
+			"Base style or campaign reward is not separated from shop prices")
 		if rewarded.size() == 1:
 			var chapters: Array = Story.indices_for_race(race)
 			require(not chapters.is_empty() and Story.MISSIONS[chapters.back()]["id"] == rewarded[0]["mission"], "Reward must come from the race's last chapter")
@@ -77,8 +81,7 @@ func _run() -> void:
 				require(not Skins.available(id, race, locked_profile), "Cosmetic unlock bypasses the race gate: " + id)
 	for retained_id in ["black_sun", "forgotten"]:
 		require(Skins.valid_for(retained_id, 3), "Original Voidborn cosmetic ID no longer works")
-	game.queue_free()
-	await process_frame
+	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	if failures == 0:
 		print("Wardrobe parity PASSED: six per faction, live mobile controls, existing IDs and campaign unlocks")
 	quit(0 if failures == 0 else 1)

@@ -1,6 +1,7 @@
 extends SceneTree
 const Profile = preload("res://scripts/account_progress.gd")
 const Wallet = preload("res://scripts/account_wallet.gd")
+const Skins = preload("res://scripts/unit_skins.gd")
 const Loadout = preload("res://scripts/cosmetic_loadout.gd")
 var failures: Array[String] = []
 var prefix := "user://qa-auto-save-" + Crypto.new().generate_random_bytes(6).hex_encode()
@@ -15,7 +16,7 @@ func run() -> void:
 	account.claim_campaign("dwarf_bells", 3, 80, 3)
 	account.claim_campaign("dwarf_sons", 4, 90, 2, "dwarf_refugees", "open")
 	var wallet = Wallet.new(prefix + "wallet")
-	wallet.balance = 400
+	wallet.balance = int(Skins.data("royal_ash")["price"])
 	wallet.buy_skin("royal_ash", account)
 	var wardrobe = Loadout.new(prefix + "wardrobe")
 	wardrobe.equip(0, "royal_ash", account, wallet)

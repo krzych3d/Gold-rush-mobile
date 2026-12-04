@@ -1,0 +1,32 @@
+{
+  "created": "2026-12-04",
+  "base_commit": "441eccda3dfe038489774ce70b79f41a103a6f96",
+  "generator": "ci/bake_standard_battlefield.gd (Godot 4.2.2, offline)",
+  "source": {
+    "path": "assets/epic/world/battlefield_clean.jpg",
+    "sha256": "b18d9a71197a734bd7c321a02649faefa0cc5bee26076663e30899e13215fead"
+  },
+  "asset": {
+    "path": "assets/epic/world/battlefield_standard.webp",
+    "bytes": 2660270,
+    "sha256": "e606cc6aa46d590577ef497ab5a42a6717d5b5ec88d838dcc0d46e043682c456",
+    "dimensions": [
+      1920,
+      846
+    ],
+    "encoding": "lossless WebP"
+  },
+  "registration": {
+    "world_size": [
+      2400,
+      1060
+    ],
+    "lane_y": [
+      -200,
+      45,
+      290
+    ],
+    "river_axis_x_in_texture": 960
+  },
+  "notes": "Keep the original enchanted-valley source unchanged. Resample one half around the river, register the three walkable bridge decks to the existing lane coordinates, mirror the terrain and recolor only blue fortress fabrics/crystals in the red team half. Neither gameplay nor campaign textures are changed."
+}

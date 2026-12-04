@@ -17,9 +17,9 @@ Premie dotyczą również darmowych najeźdźców. Pojemność jest zaokrąglana
 
 - Zwiadowca kosztuje 75, ma bazowo 45 PŻ i 50 pojemności. Kolce zadają 50 obrażeń i mają trzy ładunki; zatrzymują podstawowy szybki najazd. Krasnoludzka wytrzymałość i trening zmieniają progi przeżycia.
 - Tragarz kosztuje 140, ma bazowo 120 PŻ, 80 pojemności i mniejsze tempo. W zwarciu zadaje bazowo 22 obrażenia/s, inni płatni najeźdźcy 14, darmowi 10. Pomaga przebić obrońcę, ale nie łączy już najwyższej opłacalności łupu z ogromnym zapasem zdrowia.
-- Wieża kosztuje 155. Strzela co 0,6 s: 16 obrażeń, przeciw tragarzom 32. Priorytetem są tragarze, następnie wróg najbliższy skarbca, zamiast pierwszego darmowego najeźdźcy w tablicy.
+- Wieża kosztuje 160. Strzela co 0,6 s: 16 obrażeń, przeciw tragarzom 32. Priorytetem są tragarze, następnie wróg najbliższy skarbca, zamiast pierwszego darmowego najeźdźcy w tablicy.
 - Sabotażysta kosztuje 110. Rozbraja jedną strukturę, także wieżę. Kolejne warstwy obrony działają, więc sama zdolność rozbrajania nie zapewnia bezpiecznego przejścia przez całą alejkę.
-- Obrońca kosztuje 130 i ma 140 PŻ. Zatrzymuje pobliskiego najeźdźcę w walce. Sidła, kolce, wieże i obrońcy mają uzupełniać się zamiast tworzyć jeden zawsze najlepszy zakup.
+- Obrońca kosztuje 135 i ma 140 PŻ. Zatrzymuje pobliskiego najeźdźcę w walce. Sidła, kolce, wieże i obrońcy mają uzupełniać się zamiast tworzyć jeden zawsze najlepszy zakup.
 
 Kolejna jednostka tego samego typu w danej fali kosztuje o **20% ceny bazowej więcej**, również po zmianie alejki. Przykład: zwiadowcy kosztują **75 / 90 / 105 / 120 / 135 / 150**. Inny typ zachowuje własną cenę, a nowa fala zeruje dopłatę. Przycisk pokazuje koszt kolejnego zakupu. Mieszany skład pozwala wydawać złoto sprawniej.
 
@@ -72,3 +72,39 @@ Wystąpiło **49 remisów**, **0 meczów bez rozstrzygnięcia po limicie kontrol
 | Adaptacja | Oszczędzanie | 0.00% |
 
 [Raport wyników i sumy kontrolne użytego kodu](Balance-Results-2026-11-20.json) zawiera zestawienia wszystkich strategii, macierze starć, profile ras i rozbicie na ziarna. Surowe starcia można odtworzyć podaną wyżej komendą; pełny raport CI pozostaje w artefakcie. Wszystkie 11 testów integracyjnych przeszło; po końcowej korekcie obrażeń wieży powtórzono test balansu, HUD i języków.
+
+## Szybkie strojenie: Balance Lab
+
+Zmień jeden parametr w JSON, a narzędzie porówna stan bieżącego checkoutu i
+wariant na **tych samych parach botów, stronach planszy i ziarnach**. Obie
+wersje używają rzeczywistych zasad gry, a nie osobnego modelu statystyk.
+Eksperyment jest wykonywany w osobnej kopii; nie modyfikuje prawdziwego kodu
+gry ani nie publikuje APK. Do rutynowych prób nie potrzebuje GitHub Actions.
+
+```sh
+python3 ci/balance_lab.py list
+python3 ci/balance_lab.py compare ci/balance_examples/carrier-cost.json --out balance-carrier
+python3 ci/balance_lab.py compare ci/balance_examples/carrier-cost.json \
+  --mode full --seeds 1701,42,9001 --out balance-carrier-full --godot /path/to/godot-4.2.2
+python3 -m unittest discover -s ci -p test_balance_lab.py
+```
+
+- **Tryb szybki**: 440 bitew na ziarno i wariant, porównuje strategie wewnątrz
+  każdej rasy. Nie mierzy przewagi jednej rasy nad drugą.
+- **Tryb pełny**: 1892 bitwy na ziarno i wariant, zestawia też rasy ze sobą.
+  Porównuje polityki zakupu i wiele kontr, nie dowolne zachowania ludzi.
+- `porownanie.md` pokazuje różnice w punktach, medianę długości, remisy,
+  przekroczenia limitu, możliwą przewagę strony oraz najsłabszą parę każdej
+  strategii. W pełnym trybie pokazuje też sześć par ras. `porownanie.csv` i dwa
+  raporty JSON pozwalają przejrzeć pojedyncze bitwy.
+- Wynik procesu: `0` oba zestawy przeszły progi, `2` co najmniej jeden zestaw
+  naruszył próg (raport nadal dostępny), `1` błąd danych lub środowiska. Te
+  progi wykrywają skrajności, nie certyfikują balansu.
+- Dopiero po akceptacji wyniku sprawdź `git apply --check balance-carrier/wariant.patch`,
+  przejrzyj różnicę i zastosuj ją ręcznie. Bez aktualizacji plików produkcyjnych
+  narzędzie niczego nie wdraża.
+
+Przykład w repo testuje zmianę ceny tragarza z 140 do 130 złota. To hipoteza,
+nie rekomendowany balans. Przed zmianą mobilnej gry rozegraj też kilka par
+przeciwko ludziom i sprawdź, czy faktycznie pozostają co najmniej dwie
+grywalne odpowiedzi na najmocniejszą taktykę.

@@ -859,6 +859,11 @@
         836
       ]
     },
+    "assets/epic/world/battlefield_standard.webp": {
+      "bytes": 2660270,
+      "git_blob_sha1": "c775eae41fb5f47e2c88e8aee26153278a48e9e7",
+      "sha256": "e606cc6aa46d590577ef497ab5a42a6717d5b5ec88d838dcc0d46e043682c456"
+    },
     "assets/epic/world/battlefield_v2.jpg": {
       "bytes": 598491,
       "git_blob_sha1": "18137aba5c39cd84d0daf19af5bf2778791ab3f0",

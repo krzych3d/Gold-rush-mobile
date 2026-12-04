@@ -2,8 +2,9 @@ extends RefCounted
 ## Art-only choices: all maps use the same world bounds and gameplay lanes.
 const IDS := ["standard", "dwarves", "goblins", "elves", "void"]
 const TITLES := ["Standard", "Twierdze krasnoludów", "Goblińskie ostępy", "Księżycowe ogrody", "Szczelina Pustki"]
+const STANDARD_PATH := "res://assets/epic/world/battlefield_standard.webp"
 const PATHS := [
-	"res://assets/epic/world/battlefield_clean.jpg",
+	STANDARD_PATH,
 	"res://assets/epic/world/battlefield_dwarves.png",
 	"res://assets/epic/world/battlefield_goblins.png",
 	"res://assets/epic/world/battlefield_elves.png",

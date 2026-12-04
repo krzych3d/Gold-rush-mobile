@@ -8,12 +8,16 @@ const DUEL_LOSS_REWARD := 5
 const MAX_BALANCE := 1000000000
 const HISTORY_LIMIT := 256
 const INVENTORY_POLICY := 1
+const BATTLEFIELD_POLICY := 1
+const QUICK_PLAY_PRICES := {"void": 120}
 var config_path := "user://account_wallet.cfg"
 var balance := 0
 var rewarded_matches := PackedStringArray()
 var duel_rewards: Dictionary = {}
 var owned_skins := PackedStringArray()
 var inventory_policy := 0
+var owned_battlefields := PackedStringArray()
+var battlefield_policy := 0
 var primary_valid := false
 var load_failed := false
 
@@ -33,7 +37,13 @@ func _load_file(path: String) -> bool:
 	var duel_claims = config.get_value("wallet", "duel_rewards", {})
 	var skins = config.get_value("wallet", "owned_skins", PackedStringArray())
 	var policy = config.get_value("wallet", "inventory_policy", 0)
+	var battlefields = config.get_value("wallet", "owned_battlefields", PackedStringArray())
+	var board_policy = config.get_value("wallet", "battlefield_policy", 0)
 	if not policy is int or policy < 0 or policy > INVENTORY_POLICY: return false
+	if not board_policy is int or board_policy < 0 or board_policy > BATTLEFIELD_POLICY:
+		return false
+	if not battlefields is PackedStringArray or battlefields.size() > 64:
+		return false
 	if not amount is int or amount < 0 or amount > MAX_BALANCE:
 		return false
 	if not claims is PackedStringArray or claims.size() > HISTORY_LIMIT or not skins is PackedStringArray or skins.size() > 64:
@@ -47,11 +57,15 @@ func _load_file(path: String) -> bool:
 		if not valid_match_id(id): return false
 	for id in skins:
 		if id.length() > 100 or id.is_empty(): return false
+	for id in battlefields:
+		if id.is_empty() or id.length() > 64: return false
 	balance = amount
 	rewarded_matches = claims
 	duel_rewards = duel_claims
 	owned_skins = skins
 	inventory_policy = policy
+	owned_battlefields = battlefields
+	battlefield_policy = board_policy
 	return true
 
 static func valid_match_id(id: String) -> bool:
@@ -79,6 +93,52 @@ func migrate_inventory(account, old_selection: Dictionary = {}) -> bool:
 		return false
 	changed.emit()
 	return true
+
+static func battlefield_price(id: String) -> int:
+	return int(QUICK_PLAY_PRICES.get(id, 0))
+
+func owns_battlefield(id: String) -> bool:
+	return id in owned_battlefields
+
+func migrate_battlefields(saved_selection: String) -> bool:
+	if battlefield_policy >= BATTLEFIELD_POLICY:
+		return true
+	if load_failed:
+		return false
+	var previous := owned_battlefields.duplicate()
+	# Previously free maps have no unlock history. Keep a saved paid-map choice
+	# without charging, but do not grant it to a new/default profile.
+	if battlefield_price(saved_selection) > 0 and not owns_battlefield(saved_selection):
+		owned_battlefields.append(saved_selection)
+	battlefield_policy = BATTLEFIELD_POLICY
+	if owned_battlefields.size() > 64 or not _save():
+		battlefield_policy = 0
+		owned_battlefields = previous
+		return false
+	changed.emit()
+	return true
+
+func buy_battlefield(id: String) -> String:
+	var price := battlefield_price(id)
+	if price <= 0:
+		return "locked"
+	if owns_battlefield(id):
+		return "already_owned"
+	if load_failed or owned_battlefields.size() >= 64:
+		return "save_failed"
+	if balance < price:
+		return "insufficient"
+	var before := balance
+	var previous := owned_battlefields.duplicate()
+	balance -= price
+	owned_battlefields.append(id)
+	# Ownership and debit must survive the same atomic write.
+	if not _save():
+		balance = before
+		owned_battlefields = previous
+		return "save_failed"
+	changed.emit()
+	return "saved"
 
 func can_reward(match_id: String) -> bool:
 	return not load_failed and valid_match_id(match_id) and match_id not in rewarded_matches and balance <= MAX_BALANCE - AD_REWARD
@@ -154,6 +214,8 @@ func _save() -> bool:
 	config.set_value("wallet", "duel_rewards", duel_rewards)
 	config.set_value("wallet", "owned_skins", owned_skins)
 	config.set_value("wallet", "inventory_policy", inventory_policy)
+	config.set_value("wallet", "owned_battlefields", owned_battlefields)
+	config.set_value("wallet", "battlefield_policy", battlefield_policy)
 	var pending: String = config_path + ".pending"
 	if config.save(pending) != OK:
 		return false

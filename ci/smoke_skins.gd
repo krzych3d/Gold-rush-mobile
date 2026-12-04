@@ -68,7 +68,7 @@ func _persistence() -> void:
 	require(loadout.equipped(0, profile) == "classic" and loadout.equipped(1, profile) == "classic", "Legacy accounts do not start with original costumes")
 	require(loadout.equip(0, "restless", profile) == "locked" and loadout.equip(1, "royal_oath", profile) == "locked" and loadout.equip(0, "missing", profile) == "locked", "Unknown, wrong-race or locked costumes can be equipped")
 	var wallet = Wallet.new(prefix + "-wallet")
-	wallet.balance = 180
+	wallet.balance = int(Skins.data("royal_oath")["price"])
 	require(wallet.migrate_inventory(profile) and not wallet.owns("royal_oath"), "A fresh player received a paid skin")
 	require(wallet.buy_skin("royal_oath", profile) == "saved" and wallet.balance == 0, "Standard shard purchase did not debit its listed cost")
 	require(loadout.equip(0, "royal_oath", profile, wallet) == "saved", "Purchased royal costume cannot be equipped")
@@ -189,7 +189,7 @@ func _player_journey() -> void:
 	game.wardrobe = Loadout.new(prefix + "-ui")
 	var service = Ads.new()
 	service.wallet = Wallet.new(prefix + "-ui-wallet")
-	service.wallet.balance = 180
+	service.wallet.balance = int(Skins.data("royal_oath")["price"])
 	game.add_child(service)
 	game.reward_ads = service
 	game.presentation.language = "pl"

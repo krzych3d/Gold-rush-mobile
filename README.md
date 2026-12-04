@@ -1,5 +1,19 @@
 # Gold Rush Mobile — Vault Wars
 
+## Android 0.5.6: maps and cosmetic progression
+
+- Standard has a centered river, mirrored vault positions and three centered
+  bridges. Travel distances and the three battle lanes are unchanged.
+- The fifth Quick Play map, Void Rift, is a permanent 120-shard unlock, not a
+  payment per battle. An existing saved Void Rift choice is kept without a
+  charge. Campaign maps and the other four Quick Play maps remain unchanged.
+- Every faction has four paid costume tiers: 100, 120, 140 and 160 shards.
+  Existing outfits remain owned. The base outfit is free and the campaign
+  outfit is still awarded by the final faction chapter.
+- [Balance Lab](docs/Race-Balance.md#szybkie-strojenie-balance-lab) compares a
+  sandbox variant with the shipping simulator on paired matches and outputs
+  a report and a patch for review.
+
 ## Four chronicles and one finale (0.5.0)
 
 Each faction has seven chapters. The Voidborn chronicle unlocks at account
