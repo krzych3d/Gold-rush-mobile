@@ -52,6 +52,9 @@ func _ready() -> void:
 	details.add_theme_constant_override("separation", 9)
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	report_scroll.add_child(details)
+	var lanes: Array = summary.get("lane_deliveries", [])
+	if not lanes.is_empty():
+		preload("res://scripts/lane_debrief.gd").mount(details, lanes, false)
 	_section(details, "ZŁOTO I SKARBIEC")
 	_line(details, "Dostarczone złoto", int(summary["delivered"][0]), Color("86edab"), true)
 	_line(details, "Złoto wyniesione przez wroga", -int(summary["delivered"][1]), Color("ff9c9c"))

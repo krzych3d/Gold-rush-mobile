@@ -104,6 +104,9 @@ jobs:
           ./godot --headless --path . --script res://ci/smoke_battle_finale.gd 2>&1 | tee finale-layout.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" finale-layout.log; then exit 1; fi
           grep -q "Battle finale PASSED" finale-layout.log
+          ./godot --headless --path . --script res://ci/smoke_lane_debrief.gd 2>&1 | tee lane-debrief.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" lane-debrief.log; then exit 1; fi
+          grep -q "Lane debrief PASSED" lane-debrief.log
       - name: Test PL and EN, saved language and localized battle cards
         shell: bash
         run: |
