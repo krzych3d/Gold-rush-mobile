@@ -337,9 +337,9 @@ const MESSAGES := {
 		"Trening %d/3: szybsi i silniejsi złodzieje.",
 		"Raid training %d/3: faster, stronger thieves."
 	],
-	"Need 130 vault gold; max 3 defenders per lane.": [
-		"Potrzebujesz 130 złota. Limit: 3 obrońców na alejce.",
-		"Need 130 vault gold; max 3 defenders per lane."
+	"Need %d vault gold; max 3 defenders per lane.": [
+		"Potrzebujesz %d złota. Limit: 3 obrońców na alejce.",
+		"Need %d vault gold; max 3 defenders per lane."
 	],
 	"Defender assigned to lane %d": [
 		"Obrońca strzeże alejki %d",

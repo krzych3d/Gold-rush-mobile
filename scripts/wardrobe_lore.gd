@@ -1,17 +1,18 @@
 extends RefCounted
 ## Existing silhouettes, interpreted as heraldry for adjacent stories.
+const Prices = preload("res://scripts/wardrobe_prices.gd")
 const SKINS := [
 	{"id": "last_thread", "races": [1], "mission": "goblin_last_thread",
 		"name": ["Ostatnia nić", "The Last Thread"],
 		"lore": ["Rikk i Nix zszywali rozpruty materiał nitką, którą dało się przeciąć tylko raz. Miedziane szwy znaczą, że więź przetrwała Krosno, nawet jeśli nie każdy pamięta jej początek.",
 			"Rikk and Nix mended torn cloth with a thread that could only be cut once. Copper stitching marks a bond that outlasted the Loom, even when not everyone remembers how it began."],
 		"type": ["Zestaw złodziei • miedziane barwy", "Thief costumes • copper colours"]},
-	{"id": "border_mantle", "races": [2], "price": 240,
+	{"id": "border_mantle", "races": [2], "price": Prices.ENTRY,
 		"name": ["Płaszcze gościnnej granicy", "Mantles of the Open Border"],
 		"lore": ["Na skraju Gaju elfy barwią płaszcze liśćmi olchy. Na czas tułaczki rodzin z Vargheim ich wartownicy odkładają herby. Jedzenie dostaje każdy, kto dotrze do warty.",
 			"At the Grove’s edge, the elves dye their cloaks with alder leaves. While Vargheim’s families are displaced, the watch puts away its heraldry. Everyone who reaches the watchfire gets fed."],
 		"type": ["Zestaw Białego Gaju • barwy olchy", "White Grove costumes • alder colours"]},
-	{"id": "market_veil", "races": [2], "price": 320,
+	{"id": "market_veil", "races": [2], "price": Prices.ALTERNATE,
 		"name": ["Welon targu imion", "Veil of the Name Market"],
 		"lore": ["Indygowe okrycie kupczyni, która pokazała Nix przyszłą twarz w monecie. Na tym targu nakrycie nie chroni twarzy. Chroni prawo, by samemu powiedzieć, kim się jest.",
 			"The indigo veil of the merchant who showed Nix a future face in a coin. Here a veil does not hide a face. It protects the right to say for yourself who you are."],

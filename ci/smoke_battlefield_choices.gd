@@ -1,6 +1,8 @@
 extends SceneTree
 ## Saved map selection, five distinct artworks, unchanged match and themed codex.
 const Settings = preload("res://scripts/mobile_settings.gd")
+const Battlefields = preload("res://scripts/battlefields.gd")
+const Drain = preload("res://ci/drain_game_audio.gd")
 var game
 
 func _initialize() -> void:
@@ -32,12 +34,26 @@ func _run() -> void:
 	# This artwork/navigation fixture deliberately covers every unlocked faction.
 	game.account = game.AccountProgress.new("user://qa-smoke_battlefield_choices-account.cfg")
 	game.account.total_xp = game.account.xp_for_level(20)
+	# This is an artwork survey, not a payment test. Give the fixture a real
+	# Rift purchase so all twenty faction/map combinations remain exercised.
+	var map_wallet_path := "user://qa-board-art-wallet-" + Crypto.new().generate_random_bytes(6).hex_encode() + ".cfg"
+	var map_wallet := preload("res://scripts/account_wallet.gd").new(map_wallet_path)
+	map_wallet.balance = map_wallet.battlefield_price("void")
+	if not require(map_wallet.buy_battlefield("void") == "saved", "Could not seed purchased artwork fixture"):
+		return
+	var map_service := preload("res://scripts/rewarded_ads.gd").new()
+	map_service.wallet = map_wallet
+	root.add_child(map_service)
+	game.reward_ads = map_service
 	root.add_child(game)
 	await process_frame
 	await process_frame
-	if not require(game.presentation.battlefield == "standard" and game.epic_battlefield_texture.resource_path.ends_with("battlefield_clean.jpg"), "New player no longer starts on the original standard map"):
+	if not require(game.presentation.battlefield == "standard" and game.epic_battlefield_texture.resource_path == Battlefields.STANDARD_PATH, "New player did not start on the balanced Standard map"):
 		return
-	game._open_race_selection()
+	if not _standard_art(game.epic_battlefield_texture):
+		return
+	var quick_play := game.main_menu_overlay.find_child("StartGame", true, false) as Button
+	await tap(quick_play)
 	var screen = game.selection_layer
 	var picker: Button = screen.find_child("BattlefieldSelection", true, false)
 	if not require(picker != null and not (picker is OptionButton) and picker.get_node_or_null("EpicButtonSurface") != null and picker.text.contains("Standard"), "Compact illustrated map trigger missing"):
@@ -46,7 +62,7 @@ func _run() -> void:
 	await process_frame
 	await tap(picker)
 	var modal: Control = screen.battlefield_dialog
-	if not require(modal != null and screen.battlefield_position.text == "1 / 5", "Trigger does not open the modal on the saved map"):
+	if not require(modal != null and screen.battlefield_position.text == "1 / 5" and screen.battlefield_preview.texture == game.epic_battlefield_texture, "The first preview does not show the actual new Standard artwork"):
 		return
 	for dimensions in [Vector2i(540, 960), Vector2i(720, 1440), Vector2i(1280, 720), Vector2i(720, 720), Vector2i(960, 540)]:
 		root.size = dimensions
@@ -152,8 +168,89 @@ func _run() -> void:
 	var invalid = Settings.new("user://qa-battlefields-invalid.cfg")
 	if not require(invalid.battlefield == "standard", "Invalid map preference lacks a safe fallback"):
 		return
-	for path in ["user://qa-battlefields.cfg", "user://qa-battlefields-invalid.cfg"]:
+	for path in ["user://qa-battlefields.cfg", "user://qa-battlefields-invalid.cfg", map_wallet_path, map_wallet_path + ".bak"]:
 		DirAccess.remove_absolute(path)
-	print("Battlefield choices PASSED: original default, large uncropped modal across five layouts, 4 races × 5 maps, cancel/Back, persistence, no balance changes and responsive themed book")
-	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
+	await Drain.free_game(self, game)
+	if not await _standard_duel_geometry():
+		return
+	print("Battlefield choices PASSED: symmetric blue/red Standard, centered decks, equal duel paths and tap targets, uncropped modal across five layouts, 4 races × 5 maps, cancel/Back, persistence and responsive themed book")
 	quit(0)
+
+func _standard_art(texture: Texture2D) -> bool:
+	var image := texture.get_image()
+	if not require(image != null and image.get_size() == Vector2i(1920, 846), "Standard exceeds the mobile texture budget or changed its canvas"):
+		return false
+	for y in range(8, 846, 17):
+		for x in range(6, 960, 13):
+			var a := image.get_pixel(x, y)
+			var b := image.get_pixel(1919 - x, y)
+			if not require(is_equal_approx(a.v, b.v) and (x < 375 or a.is_equal_approx(b)),
+				"Standard terrain/footprint is not mirrored at %d,%d" % [x, y]):
+				return false
+	var blue := image.get_pixel(91, 130)
+	var red := image.get_pixel(1828, 130)
+	if not require(blue.b > blue.r + 0.25 and red.r > red.b + 0.25, "Standard no longer differentiates teams"):
+		return false
+	for y in [263, 459, 654]:
+		# The centre of each gameplay lane must cross its lit stone deck,
+		# not the river or the darker vertical face beneath the bridge.
+		var stone := image.get_pixel(959, y)
+		if not require(stone.r > 0.82 and stone.g > 0.80 and stone.r > stone.b + 0.075,
+			"Standard centreline misses a painted bridge deck at y=%d" % y):
+			return false
+	return true
+
+func _standard_duel_geometry() -> bool:
+	var profile := "user://qa-standard-battlefield.cfg"
+	DirAccess.remove_absolute(profile)
+	game = load("res://main.tscn").instantiate()
+	game.presentation = Settings.new(profile)
+	game.presentation.music_enabled = false
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var quick_play := game.main_menu_overlay.find_child("StartGame", true, false) as Button
+	await tap(quick_play)
+	var confirm := game.selection_layer.find_child("ConfirmFaction", true, false) as Button
+	await tap(confirm)
+	if not require(game.phase == "PREP" and game.epic_battlefield_texture.resource_path == Battlefields.STANDARD_PATH, "An actual Standard duel did not use the fixed board"):
+		return false
+	var world: Vector2 = game._battlefield_world_size()
+	var span := 2.0 * float(game.WORLD_HALF_LENGTH)
+	for dimensions in [Vector2i(720, 1280), Vector2i(1280, 720)]:
+		root.size = dimensions
+		game.size = Vector2(dimensions)
+		for _frame in 6:
+			await process_frame
+		var placement: Transform2D = game._iso_transform()
+		var visible := Rect2(Vector2.ZERO, game.arena.size).grow(0.5)
+		var art_min: Vector2 = placement * (-world * 0.5)
+		var art_max: Vector2 = placement * (world * 0.5)
+		if not require(visible.has_point(art_min) and visible.has_point(art_max), "Standard art is cropped after rotating the phone"):
+			return false
+		for road in 3:
+			var start: Vector2 = game._point(road, 0.0, 0)
+			var goal: Vector2 = game._point(road, 0.0, 1)
+			if not require(is_equal_approx(start.distance_to(goal), span),
+				"Standard changes the shared travel distance"):
+				return false
+			for i in range(17):
+				var t := float(i) / 16.0
+				var left: Vector2 = game._point(road, t, 0)
+				var right: Vector2 = game._point(road, t, 1)
+				if not require(absf(left.x + right.x) < 0.001 and is_equal_approx(left.y, right.y)
+					and absf(start.distance_to(left) - goal.distance_to(right)) < 0.001,
+					"Duel route or travel distance favours one team"):
+					return false
+			for side in 2:
+				var tap_point: Vector2 = placement * game._point(road, 0.29, side)
+				for pressed in [true, false]:
+					var touch := InputEventScreenTouch.new()
+					touch.position = tap_point
+					touch.pressed = pressed
+					game._arena_input(touch)
+				if not require(game.lane == road, "The matching road does not respond on both sides after rotation"):
+					return false
+	await Drain.free_game(self, game)
+	DirAccess.remove_absolute(profile)
+	return true

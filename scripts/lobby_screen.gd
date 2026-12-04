@@ -5,6 +5,7 @@ const Catalog = preload("res://scripts/game_catalog.gd")
 const Preview = preload("res://scripts/menu_preview.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const Battlefields = preload("res://scripts/battlefields.gd")
+const Wallet = preload("res://scripts/account_wallet.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
 const LanguagePicker = preload("res://scripts/language_picker.gd")
 const AccountPanel = preload("res://scripts/account_progress_panel.gd")
@@ -52,6 +53,12 @@ var battlefield_preview: TextureRect
 var battlefield_title: Label
 var battlefield_position: Label
 var battlefield_confirm: Button
+var battlefield_status: Label
+var battlefield_purchase_overlay: Control
+var battlefield_purchase_panel: PanelContainer
+var battlefield_purchase_button: Button
+var battlefield_purchase_id := ""
+var battlefield_purchase_error := ""
 var battlefield_pending := 0
 var race_pages: BoxContainer
 var race_choices: GridContainer
@@ -570,6 +577,7 @@ func _open_battlefield_picker() -> void:
 	if is_instance_valid(battlefield_dialog):
 		return
 	battlefield_pending = Battlefields.index(game.presentation.battlefield)
+	battlefield_purchase_error = ""
 	battlefield_dialog = Control.new()
 	battlefield_dialog.name = "BattlefieldModal"
 	battlefield_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -618,6 +626,11 @@ func _open_battlefield_picker() -> void:
 	battlefield_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	battlefield_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pages.add_child(battlefield_title)
+	battlefield_status = _label("", 17)
+	battlefield_status.name = "BattlefieldUnlockStatus"
+	battlefield_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	battlefield_status.hide()
+	pages.add_child(battlefield_status)
 	var navigation := HBoxContainer.new()
 	navigation.add_theme_constant_override("separation", 8)
 	pages.add_child(navigation)
@@ -656,11 +669,17 @@ func _open_battlefield_picker() -> void:
 		var across := button.get_path_to(cycle[(index + 2) % cycle.size()])
 		button.focus_neighbor_top = across
 		button.focus_neighbor_bottom = across
+	var map_wallet = game._wallet()
+	if map_wallet != null and not map_wallet.changed.is_connected(_refresh_battlefield_price):
+		map_wallet.changed.connect(_refresh_battlefield_price)
 	_refresh_battlefield_candidate()
 	_layout_battlefield_picker(MobileLayout.safe_rect(self))
 	next.grab_focus()
 
 func _browse_battlefield(delta: int) -> void:
+	if not is_instance_valid(battlefield_dialog) or is_instance_valid(battlefield_purchase_overlay):
+		return
+	battlefield_purchase_error = ""
 	battlefield_pending = posmod(battlefield_pending + delta, Battlefields.IDS.size())
 	_refresh_battlefield_candidate()
 
@@ -669,7 +688,35 @@ func _refresh_battlefield_candidate() -> void:
 	battlefield_preview.texture = Battlefields.texture(chosen)
 	battlefield_title.text = L10n.t(Battlefields.TITLES[battlefield_pending])
 	battlefield_position.text = "%d / %d" % [battlefield_pending + 1, Battlefields.IDS.size()]
+	_refresh_battlefield_price()
+
+func _refresh_battlefield_price() -> void:
+	if not is_instance_valid(battlefield_dialog):
+		return
+	var chosen: String = Battlefields.IDS[battlefield_pending]
+	var price := Wallet.battlefield_price(chosen)
+	var map_wallet = game._wallet()
+	var owned: bool = map_wallet != null and map_wallet.owns_battlefield(chosen)
+	var can_buy: bool = map_wallet != null and not map_wallet.load_failed and map_wallet.balance >= price
+	battlefield_status.visible = price > 0
+	battlefield_confirm.text = TutorialLessons.text(["Wybierz planszę", "Use this map"])
 	battlefield_confirm.disabled = battlefield_preview.texture == null
+	if price > 0 and owned:
+		battlefield_status.text = TutorialLessons.text(["Odblokowana na stałe", "Permanently unlocked"])
+	elif price > 0:
+		battlefield_confirm.text = TutorialLessons.text(["Odblokuj • %d", "Unlock • %d"]) % price
+		battlefield_confirm.disabled = not can_buy or battlefield_preview.texture == null
+		battlefield_status.text = TutorialLessons.text(["%d odłamków pamięci • %d w portfelu", "%d memory shards • %d in wallet"]) % [price, map_wallet.balance if map_wallet != null else 0]
+		if map_wallet == null or map_wallet.load_failed:
+			battlefield_status.text = TutorialLessons.text(["Koszt: %d • portfel niedostępny", "Cost: %d • wallet unavailable"]) % price
+		elif not can_buy:
+			battlefield_status.text = TutorialLessons.text(["%d odłamków pamięci • brakuje %d", "%d memory shards • %d short"]) % [price, price - map_wallet.balance]
+	if not battlefield_purchase_error.is_empty():
+		battlefield_status.text = battlefield_purchase_error
+	battlefield_confirm.tooltip_text = battlefield_confirm.text
+	Epic._fit_button(battlefield_confirm)
+	if is_instance_valid(battlefield_purchase_button):
+		battlefield_purchase_button.disabled = not (owned or can_buy)
 
 func _layout_battlefield_picker(safe: Rect2) -> void:
 	if not is_instance_valid(battlefield_panel):
@@ -679,19 +726,109 @@ func _layout_battlefield_picker(safe: Rect2) -> void:
 	var dimensions := Vector2(width, height)
 	battlefield_panel.position = (safe.get_center() - dimensions * 0.5).round()
 	battlefield_panel.size = dimensions
+	if is_instance_valid(battlefield_purchase_panel):
+		var dialog_size := Vector2(minf(492.0, width), 230)
+		battlefield_purchase_panel.size = dialog_size
+		dialog_size = battlefield_purchase_panel.size
+		battlefield_purchase_panel.position = (safe.get_center() - dialog_size * 0.5).round()
 
 func _confirm_battlefield() -> void:
-	if not is_instance_valid(battlefield_dialog) or battlefield_preview.texture == null:
+	if not is_instance_valid(battlefield_dialog) or battlefield_preview.texture == null or is_instance_valid(battlefield_purchase_overlay):
 		return
 	var chosen: String = Battlefields.IDS[battlefield_pending]
-	if chosen != game.presentation.battlefield:
-		game._set_battlefield(chosen)
+	var price := Wallet.battlefield_price(chosen)
+	if price > 0:
+		var map_wallet = game._wallet()
+		if map_wallet == null:
+			return
+		if not map_wallet.owns_battlefield(chosen):
+			if not map_wallet.load_failed and map_wallet.balance >= price:
+				_show_battlefield_purchase(chosen, price)
+			return
+	_select_battlefield(chosen)
+
+func _select_battlefield(chosen: String) -> void:
+	if chosen != game.presentation.battlefield and not game._set_battlefield(chosen):
+		return
 	_update_battlefield_button()
 	close_battlefield_picker()
 
-func close_battlefield_picker() -> bool:
+func _show_battlefield_purchase(chosen: String, price: int) -> void:
+	battlefield_purchase_id = chosen
+	battlefield_purchase_error = ""
+	battlefield_panel.hide()
+	battlefield_purchase_overlay = Control.new()
+	battlefield_purchase_overlay.name = "BattlefieldPurchaseConfirmation"
+	battlefield_purchase_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	battlefield_purchase_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	battlefield_dialog.add_child(battlefield_purchase_overlay)
+	battlefield_purchase_panel = PanelContainer.new()
+	battlefield_purchase_panel.add_theme_stylebox_override("panel", Epic.panel(18))
+	battlefield_purchase_overlay.add_child(battlefield_purchase_panel)
+	var choices := VBoxContainer.new()
+	choices.add_theme_constant_override("separation", 12)
+	battlefield_purchase_panel.add_child(choices)
+	var heading := _label(TutorialLessons.text(["Odblokować tę planszę?", "Unlock this map?"]), 24, GOLD)
+	var name_label := _label(L10n.t(Battlefields.TITLES[battlefield_pending]), 20, GOLD)
+	var detail := _label(TutorialLessons.text(["Koszt: %d odłamków pamięci. Plansza zostanie odblokowana na stałe w Szybkiej grze.", "Cost: %d memory shards. The map will be permanently unlocked in Quick Play."]) % price, 18)
+	for label in [heading, name_label, detail]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		choices.add_child(label)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	choices.add_child(actions)
+	var cancel := _button(actions, TutorialLessons.text(["Wróć", "Back"]), "CancelBattlefieldPurchase", _cancel_battlefield_purchase)
+	battlefield_purchase_button = _button(actions, TutorialLessons.text(["Kup • %d", "Buy • %d"]) % price, "ConfirmBattlefieldPurchase", _buy_battlefield, true)
+	for button in [cancel, battlefield_purchase_button]:
+		button.custom_minimum_size.y = 56
+		var other: Button = battlefield_purchase_button if button == cancel else cancel
+		var path: NodePath = button.get_path_to(other)
+		button.focus_next = path
+		button.focus_previous = path
+		button.focus_neighbor_left = path
+		button.focus_neighbor_right = path
+		button.focus_neighbor_top = path
+		button.focus_neighbor_bottom = path
+	_layout_battlefield_picker(MobileLayout.safe_rect(self))
+	cancel.grab_focus()
+
+func _buy_battlefield() -> void:
+	if not is_instance_valid(battlefield_purchase_overlay) or battlefield_purchase_id != Battlefields.IDS[battlefield_pending] or battlefield_preview.texture == null:
+		return
+	var chosen := battlefield_purchase_id
+	var map_wallet = game._wallet()
+	var result: String = map_wallet.buy_battlefield(chosen) if map_wallet != null else "save_failed"
+	if result in ["saved", "already_owned"]:
+		_select_battlefield(chosen)
+		return
+	battlefield_purchase_error = TutorialLessons.text(["Nie zapisano zakupu. Nie pobrano odłamków.", "Purchase not saved. No shards were charged."])
+	_cancel_battlefield_purchase()
+
+func _cancel_battlefield_purchase() -> bool:
+	if not is_instance_valid(battlefield_purchase_overlay):
+		return false
+	battlefield_purchase_overlay.hide()
+	battlefield_purchase_overlay.queue_free()
+	battlefield_purchase_overlay = null
+	battlefield_purchase_panel = null
+	battlefield_purchase_button = null
+	battlefield_purchase_id = ""
+	battlefield_panel.show()
+	_refresh_battlefield_price()
+	if not battlefield_confirm.disabled:
+		battlefield_confirm.grab_focus()
+	else:
+		(battlefield_dialog.find_child("NextBattlefield", true, false) as Button).grab_focus()
+	return true
+
+func close_battlefield_picker(from_back: bool = false) -> bool:
 	if not is_instance_valid(battlefield_dialog):
 		return false
+	if from_back and _cancel_battlefield_purchase():
+		return true
+	var map_wallet = game._wallet()
+	if map_wallet != null and map_wallet.changed.is_connected(_refresh_battlefield_price):
+		map_wallet.changed.disconnect(_refresh_battlefield_price)
 	battlefield_dialog.hide()
 	battlefield_dialog.queue_free()
 	battlefield_dialog = null
@@ -700,6 +837,12 @@ func close_battlefield_picker() -> bool:
 	battlefield_title = null
 	battlefield_position = null
 	battlefield_confirm = null
+	battlefield_status = null
+	battlefield_purchase_overlay = null
+	battlefield_purchase_panel = null
+	battlefield_purchase_button = null
+	battlefield_purchase_id = ""
+	battlefield_purchase_error = ""
 	battlefield_choice.grab_focus()
 	return true
 

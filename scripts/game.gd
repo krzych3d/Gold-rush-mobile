@@ -16,6 +16,7 @@ const OrnateHUD = preload("res://scripts/ornate_hud.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const BattlePresentation = preload("res://scripts/battle_presentation.gd")
 const Battlefields = preload("res://scripts/battlefields.gd")
+const AccountWallet = preload("res://scripts/account_wallet.gd")
 const BATTLE_SCENERY = preload("res://assets/ui/lobby/epic_vault_menu.png")
 var battle_shell: Control
 const CinematicOutcome = preload("res://scripts/cinematic_outcome.gd")
@@ -232,7 +233,7 @@ var void_texture: Texture2D = preload("res://assets/world/void_assassin.svg")
 var waterfall_texture: Texture2D = preload("res://assets/world/waterfall.svg")
 var ground_texture: Texture2D = preload("res://assets/world/enchanted_ground.svg")
 var valley_texture: Texture2D = preload("res://assets/world/epic_valley.svg")
-var epic_battlefield_texture: Texture2D = preload("res://assets/epic/world/battlefield_clean.jpg")
+var epic_battlefield_texture: Texture2D # Loaded by _set_battlefield() before building the arena.
 var sprite_dwarf_defender: Texture2D = preload("res://assets/epic/units/dwarf_defender.png")
 var sprite_dwarf_carrier: Texture2D = preload("res://assets/epic/units/dwarf_carrier.png")
 var sprite_elf_ranger: Texture2D = preload("res://assets/epic/units/elf_ranger.png")
@@ -264,7 +265,11 @@ func _ready() -> void:
 		get_tree().remove_meta(PENDING_REWARD_META)
 	if OS.has_feature("android"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR)
-	_set_battlefield(presentation.battlefield, false)
+	var map_wallet = _wallet()
+	if map_wallet != null:
+		map_wallet.migrate_battlefields(presentation.battlefield)
+	if not _set_battlefield(presentation.battlefield, false):
+		_set_battlefield(Battlefields.IDS[0], false)
 	L10n.set_language(presentation.language)
 	_set_message(message_key)
 	rng.randomize()
@@ -498,7 +503,7 @@ func _ready() -> void:
 	support_row.add_theme_constant_override("separation", 4)
 	gameplay_panel.add_child(support_row)
 	guard_button = Button.new()
-	guard_button.text = "⚔  HIRE DEFENDER  ·  130 GOLD"
+	guard_button.text = "⚔  HIRE DEFENDER  ·  %d GOLD" % GUARD_COST
 	guard_button.custom_minimum_size.y = LocalizedCard.BANNER_HEIGHT
 	guard_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_button(guard_button, true)
@@ -1048,14 +1053,19 @@ func _preview_faction(index: int) -> void:
 func _confirm_faction() -> void:
 	_choose_faction(selection_layer.focus_race if is_instance_valid(selection_layer) else selected_race)
 
-func _set_battlefield(id: String, persist: bool = true) -> void:
+func _set_battlefield(id: String, persist: bool = true) -> bool:
 	var chosen: String = Battlefields.IDS[Battlefields.index(id)]
+	if AccountWallet.battlefield_price(chosen) > 0:
+		var map_wallet = _wallet()
+		if map_wallet == null or not map_wallet.owns_battlefield(chosen):
+			return false
 	presentation.battlefield = chosen
 	epic_battlefield_texture = Battlefields.texture(chosen)
 	if persist:
 		presentation.save()
 	if is_instance_valid(arena):
 		arena.queue_redraw()
+	return true
 
 func _choose_faction(index: int) -> void:
 	if not account.race_unlocked(index):
@@ -1225,7 +1235,7 @@ func _buy_guard() -> void:
 	if phase != "PREP":
 		return
 	if not purchase_guard(0, lane):
-		_set_message("Need 130 vault gold; max 3 defenders per lane.")
+		_set_message("Need %d vault gold; max 3 defenders per lane.", [GUARD_COST])
 		_refresh()
 		return
 	_set_message("Defender assigned to lane %d", [(lane + 1)])
@@ -2059,7 +2069,7 @@ func _navigate_back() -> void:
 	elif help_overlay != null:
 		_close_how_to_play()
 	elif selection_layer != null:
-		if not selection_layer.close_battlefield_picker():
+		if not selection_layer.close_battlefield_picker(true):
 			_back_from_race_selection()
 	elif is_instance_valid(main_menu_overlay) and main_menu_overlay.close_home_more():
 		return
@@ -2846,8 +2856,11 @@ func _draw_arena() -> void:
 	# The crisp, fully visible battlefield is drawn above in world coordinates.
 	arena.draw_rect(Rect2(Vector2.ZERO, arena.size), Color("071421"))
 	# The full-resolution second scenic layer is optional on slow GPUs.
+	# In Standard duels the portrait continuation must not reintroduce
+	# the unmatched castles from the old generic scenic layer.
+	var standard_duel: bool = campaign_index < 0 and not tutorial_mode and presentation.battlefield == "standard"
 	if is_instance_valid(battle_shell) and battle_shell.overview and presentation.effective_quality != "battery":
-		var scenery: Texture2D = epic_battlefield_texture if campaign_map_art else BATTLE_SCENERY
+		var scenery: Texture2D = epic_battlefield_texture if campaign_map_art or standard_duel else BATTLE_SCENERY
 		arena.draw_texture_rect(scenery, Rect2(Vector2.ZERO, arena.size), false, Color(0.23, 0.24, 0.32))
 	# The focused view fills the viewport; overview keeps both vaults in view.
 	arena.draw_set_transform_matrix(_iso_transform())
@@ -2871,7 +2884,7 @@ func _draw_arena() -> void:
 	# per-frame animated primitives across the entire battlefield.
 	for i in (0 if campaign_map_art else presentation.ambient_count()):
 		var water_y: float = -380.0 + float(i) * 150.0
-		var water_pos := Vector2(sin(water_y * 0.008) * 36.0, water_y)
+		var water_pos := Vector2(0.0 if standard_duel else sin(water_y * 0.008) * 36.0, water_y)
 		var shimmer: float = 0.14 + 0.10 * sin(visual_time * 1.5 + float(i))
 		arena.draw_line(water_pos - Vector2(9, 0), water_pos + Vector2(9, 0), Color(0.64, 0.96, 1.0, shimmer), 2.0)
 	for side in 2:
