@@ -96,6 +96,7 @@ var codex_overlay: Control
 var settings_overlay: Control
 var wave_ledger = WaveLedger.new()
 var last_wave_summary: Dictionary = {}
+var duel_end_pressure := 0
 var wave_summary_overlay: Control
 
 var selected_race := 0
@@ -1070,6 +1071,9 @@ func _choose_faction(index: int) -> void:
 	account_reward = {}
 	pending_account_reward = {}
 	finale_announced = false
+	wave_ledger.reset_match()
+	last_wave_summary.clear()
+	duel_end_pressure = 0
 	_dismiss_finale_reveal()
 	if is_instance_valid(finale_cue): finale_cue.clear()
 	phase = "PREP"
@@ -1741,7 +1745,7 @@ func _simulate(dt: float) -> void:
 			if not bool(unit.get("blocked", false)):
 				unit["position"] -= unit["speed"] * dt * _campaign_speed_factor(int(unit["lane"]))
 			if unit["position"] <= 0.0:
-				wave_ledger.record_delivery(int(unit["side"]), int(unit["carried"]))
+				wave_ledger.record_delivery(int(unit["side"]), int(unit["carried"]), int(unit["lane"]))
 				if campaign_index >= 0 and int(unit["side"]) == 0:
 					campaign_delivered += int(unit["carried"])
 				if campaign_index >= 0 and campaign_state != null:
@@ -1756,7 +1760,7 @@ func _simulate(dt: float) -> void:
 	# side-zero advantage when the last coins are stolen on the same tick.
 	_check_vaults()
 
-func _check_vaults() -> bool:
+func _check_vaults(ending_pressure: int = 0) -> bool:
 	if tutorial_mode:
 		return false
 	if phase == "END" or phase == "SELECT":
@@ -1778,6 +1782,7 @@ func _check_vaults() -> bool:
 	var rewarded_waves: int = account_finished_waves + (1 if account_wave_active else 0)
 	var won: bool = gold[1] <= 0 and gold[0] > 0
 	var drawn: bool = gold[1] <= 0 and gold[0] <= 0
+	duel_end_pressure = ending_pressure
 	# Protect the write even against a re-entrant account.changed listener.
 	phase = "END"
 	remaining = 0.0
@@ -1798,6 +1803,7 @@ func _check_vaults() -> bool:
 	var outcome := "win" if won else "draw" if drawn else "loss"
 	var detail := StoryCampaign.copy("Skarbiec wroga upadł.", "The enemy vault has fallen.") if won else StoryCampaign.copy("Twój skarbiec jest pusty.", "Your vault is empty.")
 	if drawn: detail = StoryCampaign.copy("Oba skarbce są puste.", "Both vaults are empty.")
+	if duel_end_pressure > 0: detail = _duel_pressure_reason()
 	_start_finale_reveal(outcome, detail, false)
 	battle_concluded.emit(outcome, false)
 	call_deferred("_show_cinematic_result", account_match_id)
@@ -1883,6 +1889,9 @@ func _dismiss_finale_reveal() -> void:
 	finale_reveal = null
 	finale_layer = null
 
+func _duel_pressure_reason() -> String:
+	return StoryCampaign.copy("Presja skarbców: −%d złota po fali.", "Vault pressure: −%d gold after the wave.") % duel_end_pressure
+
 func _show_cinematic_result(match_id_at_finish: String = "") -> void:
 	if phase != "END" or result_overlay != null or not is_inside_tree() or campaign_index >= 0 or tutorial_mode:
 		return
@@ -1905,7 +1914,8 @@ func _show_cinematic_result(match_id_at_finish: String = "") -> void:
 	result_overlay.play_again_requested.connect(_restart_match)
 	result_overlay.main_menu_requested.connect(_return_to_main_menu)
 	result_overlay.present(gold[1] <= 0 and gold[0] > 0,
-		gold[0] <= 0 and gold[1] <= 0, victory_reason, wave, gold[0], gold[1])
+		gold[0] <= 0 and gold[1] <= 0, _duel_pressure_reason() if duel_end_pressure > 0 else victory_reason,
+		wave, gold[0], gold[1], wave_ledger.match_deliveries())
 	# Sound is allowed during the reveal, while the result and XP tween wait.
 	if is_instance_valid(finale_reveal):
 		result_overlay.score_player.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -2087,7 +2097,7 @@ func _end_wave() -> void:
 	var pressure: int = Rules.vault_pressure(wave)
 	for side in 2:
 		gold[side] = maxi(0, gold[side] - pressure)
-	if _check_vaults():
+	if _check_vaults(pressure):
 		return
 	last_wave_summary = wave_ledger.finish(gold_before_interest, interest_last, pressure, gold)
 	if campaign_index >= 0:

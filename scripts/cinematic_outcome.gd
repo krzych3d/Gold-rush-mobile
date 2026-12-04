@@ -95,7 +95,7 @@ func _fit_title(label: Label, maximum: int) -> void:
 		font_size -= 1
 	label.add_theme_font_size_override("font_size", font_size)
 
-func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int, enemy_gold: int) -> void:
+func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int, enemy_gold: int, lane_deliveries: Array = []) -> void:
 	is_victory = victory
 	var gold: Color = Color("ffd47e") if victory else Color("e7a1bb")
 	var highlight: Color = Color("b57bff") if victory else Color("a04065")
@@ -151,7 +151,12 @@ func present(victory: bool, draw: bool, reason: String, wave: int, our_gold: int
 		17, Color("d5c5e8"))
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inside.add_child(stats)
-	inside.add_child(_new_title(reason, 16, Color("b9a9d3")))
+	var reason_label := _new_title(reason, 16, Color("b9a9d3"))
+	reason_label.name = "OutcomeReason"
+	reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inside.add_child(reason_label)
+	if not lane_deliveries.is_empty():
+		preload("res://scripts/lane_debrief.gd").mount(inside, lane_deliveries, true)
 	if account != null:
 		var account_panel := AccountPanel.new()
 		account_panel.name = "OutcomeAccountProgress"
