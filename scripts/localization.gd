@@ -4,6 +4,7 @@ extends RefCounted
 static var language := "pl"
 const LANGUAGES := ["pl", "en"]
 const MESSAGES := {
+	"Tempo walki ×%d. Dotknij, by zmienić.": ["Tempo walki ×%d. Dotknij, by zmienić.", "Battle speed ×%d. Tap to change."],
 	"ELF CARRIER": ["ELFI TRAGARZ", "ELF CARRIER"],
 	"ELF SABOTEUR": ["ELFIA SABOTAŻYSTKA", "ELF SABOTEUR"],
 	"ELF DEFENDER": ["OBROŃCA GAJU", "ELF DEFENDER"],

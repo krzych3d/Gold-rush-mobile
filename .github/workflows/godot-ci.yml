@@ -100,6 +100,9 @@ jobs:
           ./godot --headless --path . --script res://ci/smoke_battle_presentation.gd 2>&1 | tee presentation.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" presentation.log; then exit 1; fi
           grep -q "Battle presentation PASSED" presentation.log
+          ./godot --headless --path . --script res://ci/smoke_battle_speed.gd 2>&1 | tee battle-speed.log
+          if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" battle-speed.log; then exit 1; fi
+          grep -q "Battle speed PASSED" battle-speed.log
           ./godot --headless --path . --script res://ci/smoke_battlefield_choices.gd 2>&1 | tee battlefields.log
           if grep -Ei "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|ERROR:" battlefields.log; then exit 1; fi
           grep -q "Battlefield choices PASSED" battlefields.log

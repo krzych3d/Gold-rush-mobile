@@ -1,5 +1,13 @@
 # Gold Rush Mobile — Vault Wars
 
+## Android 0.5.7: Quick Play battle speed
+
+Tap ×1 or ×2 next to the attack control. This doubles the fixed combat steps
+per real second, not individual unit or trap stats. Preparation, tutorials,
+campaign and audio playback stay at normal speed. The next match starts at ×1;
+the switch does not accelerate the preparation countdown or the optional ad
+eligibility based on real elapsed combat time.
+
 ## Android 0.5.6: maps and cosmetic progression
 
 - Standard has a centered river, mirrored vault positions and three centered

@@ -88,6 +88,8 @@ var skin_atlases: Dictionary = {}
 var modern_atlases: Dictionary = {}
 var account_match_id := ""
 var account_battle_seconds := 0.0
+var account_compressed_seconds := 0.0
+var battle_speed := 1
 var account_finished_waves := 0
 var account_wave_active := false
 var account_reward: Dictionary = {}
@@ -552,7 +554,7 @@ func _ready() -> void:
 	start.pressed.connect(_start_pressed)
 	var clock := Timer.new()
 	clock.wait_time = SIM_STEP
-	clock.timeout.connect(_tick)
+	clock.timeout.connect(_on_match_clock)
 	add_child(clock)
 	clock.start()
 	_generate_terrain_details()
@@ -1076,6 +1078,8 @@ func _choose_faction(index: int) -> void:
 	bot_race = rng.randi_range(0, 3)
 	account_match_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	account_battle_seconds = 0.0
+	account_compressed_seconds = 0.0
+	battle_speed = 1
 	account_finished_waves = 0
 	account_wave_active = false
 	account_reward = {}
@@ -1578,13 +1582,46 @@ func _spawn(side: int, path: int, kind: int, offset: float) -> void:
 	var unit_capacity: int = stats["capacity"]
 	units.append({"side": side, "lane": path, "kind": kind, "position": offset, "previous_position": offset, "returning": false, "steal_timer": 0.0, "health": unit_health, "max_health": unit_health, "speed": unit_speed, "capacity": unit_capacity, "carried": 0, "stunned": 0.0, "disarmed": false, "frenzy": side_ability(side) and side_race(side) == 1, "shadow_evasion": side_ability(side) and side_race(side) == 3, "triggered": [], "action": "walk", "action_time": 0.0, "hit_time": 0.0, "attack_time": 0.0})
 
+func can_change_battle_speed() -> bool:
+	return campaign_index < 0 and not tutorial_mode and not is_instance_valid(tutorial_session) and phase in ["PREP", "ATTACK"]
+
+func toggle_battle_speed() -> void:
+	if not can_change_battle_speed():
+		return
+	battle_speed = 2 if battle_speed == 1 else 1
+	if is_instance_valid(battle_shell):
+		battle_shell.sync()
+
+func _match_clock_paused() -> bool:
+	return (is_instance_valid(campaign_overlay) or (campaign_index >= 0 and is_instance_valid(menu_confirmation))
+		or is_instance_valid(wave_summary_overlay) or tutorial_mode or is_instance_valid(tutorial_session)
+		or (is_instance_valid(help_overlay) and help_overlay.visible))
+
+func _on_match_clock() -> void:
+	if _match_clock_paused():
+		return
+	# Keep the real timer at 20 Hz. Both simulated steps still use exactly
+	# SIM_STEP; there is no global time scale or multiplied unit stat.
+	if battle_speed != 2 or phase != "ATTACK" or not can_change_battle_speed():
+		_tick()
+		return
+	for unit in units:
+		unit["speed_batch_start"] = float(unit["position"])
+	_tick()
+	if phase == "ATTACK":
+		var previous_seconds := account_battle_seconds
+		_tick()
+		# Optional ad eligibility counts actual time, not the extra simulated step.
+		account_compressed_seconds += account_battle_seconds - previous_seconds
+	# Interpolate over the full batch rather than skipping the first half of
+	# each visible movement. No position used by gameplay is overwritten.
+	for unit in units:
+		if unit.has("speed_batch_start"):
+			unit["previous_position"] = unit["speed_batch_start"]
+			unit.erase("speed_batch_start")
+
 func _tick() -> void:
-	if is_instance_valid(campaign_overlay) or (campaign_index >= 0 and is_instance_valid(menu_confirmation)):
-		return
-	# A visible report never consumes the next wave's preparation clock.
-	if is_instance_valid(wave_summary_overlay):
-		return
-	if tutorial_mode or is_instance_valid(tutorial_session) or (is_instance_valid(help_overlay) and help_overlay.visible):
+	if _match_clock_paused():
 		return
 	performance_elapsed += SIM_STEP
 	if performance_elapsed >= 1.0:
@@ -1915,7 +1952,7 @@ func _show_cinematic_result(match_id_at_finish: String = "") -> void:
 	result_overlay.account = account
 	result_overlay.account_reward = account_reward
 	if is_instance_valid(reward_ads):
-		var offer: bool = reward_ads.register_result(account_match_id, true, account_finished_waves + (1 if account_wave_active else 0), account_battle_seconds, str(account_reward.get("status", "")))
+		var offer: bool = reward_ads.register_result(account_match_id, true, account_finished_waves + (1 if account_wave_active else 0), maxf(0.0, account_battle_seconds - account_compressed_seconds), str(account_reward.get("status", "")))
 		if offer or reward_ads.duel_payout(account_match_id) > 0 or reward_ads.pending_duel_payout(account_match_id) > 0:
 			result_overlay.ad_service = reward_ads
 			result_overlay.ad_match_id = account_match_id

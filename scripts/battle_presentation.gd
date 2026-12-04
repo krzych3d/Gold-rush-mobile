@@ -9,6 +9,7 @@ var legacy_root: Control
 var drawer: ScrollContainer
 var dock: PanelContainer
 var drawer_button: Button
+var speed_button: Button
 var enemy_gold: Label
 var summary_button: Button
 var header: MarginContainer
@@ -70,6 +71,10 @@ func _ready() -> void:
 	game.controls[9].reparent(row)
 	game.controls[9].custom_minimum_size.y = 66
 	Epic.button(game.controls[9], true, 21)
+	speed_button = _button(row, "×1", game.toggle_battle_speed, 82)
+	speed_button.name = "BattleSpeedToggle"
+	speed_button.custom_minimum_size.y = 66
+	speed_button.hide()
 	# One small overlay for all coin trails. It never captures taps.
 	effects_canvas = Control.new()
 	effects_canvas.name = "BattleGoldFeedback"
@@ -318,6 +323,14 @@ func sync() -> void:
 	if summary_button.text != report_caption:
 		summary_button.text = report_caption
 	summary_button.disabled = game.last_wave_summary.is_empty() or game.tutorial_mode or game.phase != "PREP"
+	speed_button.visible = game.can_change_battle_speed()
+	var speed_caption := "×%d" % int(game.battle_speed)
+	if speed_button.text != speed_caption:
+		speed_button.text = speed_caption
+		Epic._fit_button(speed_button)
+	var speed_hint: String = L10n.t("Tempo walki ×%d. Dotknij, by zmienić.") % int(game.battle_speed)
+	if speed_button.tooltip_text != speed_hint:
+		speed_button.tooltip_text = speed_hint
 	var drawer_caption: String = L10n.t("SCHOWAJ ↓") if drawer_open else L10n.t("ARSENAŁ ↑")
 	if drawer_button.text != drawer_caption:
 		drawer_button.text = drawer_caption
