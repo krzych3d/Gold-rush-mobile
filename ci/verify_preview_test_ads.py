@@ -74,7 +74,10 @@ def main():
         dex = b"".join(archive.read(p) for p in paths if re.fullmatch(r"classes\d*\.dex", p))
         for symbol in (b"VaultWarsAds", b"VaultWarsProgress", b"RewardedAd", b"UserMessagingPlatform", b"reward_earned"):
             assert symbol in dex, symbol
-        assert all(id.startswith(b"ca-app-pub-3940256099942544") for id in AD_ID.findall(dex))
+        # Google's UMP 4.0.0 ships this all-zero placeholder in its own classes.
+        # Any non-sample publisher ID, anywhere in the shipped DEX, is still rejected.
+        allowed = {SAMPLE_APP.encode(), SAMPLE_UNIT.encode(), b"ca-app-pub-0000000000000000~0000000000"}
+        assert set(AD_ID.findall(dex)) <= allowed
     with args.apk.open("rb") as apk:
         digest = hashlib.file_digest(apk, "sha256").hexdigest()
     print(f"Verified demo-only APK {version} ({version_code}), {package}, compatible preview signer, SHA256 {digest}")
