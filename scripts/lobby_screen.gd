@@ -6,6 +6,7 @@ const Preview = preload("res://scripts/menu_preview.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const Battlefields = preload("res://scripts/battlefields.gd")
 const Wallet = preload("res://scripts/account_wallet.gd")
+const QuickDuel = preload("res://scripts/quick_duel_difficulty.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
 const LanguagePicker = preload("res://scripts/language_picker.gd")
 const AccountPanel = preload("res://scripts/account_progress_panel.gd")
@@ -550,7 +551,13 @@ func _build_races() -> void:
 	race_start_row.vertical = true
 	race_start_row.add_theme_constant_override("separation", 8)
 	footer.add_child(race_start_row)
-	_build_battlefield_picker(race_start_row)
+	var match_options := HBoxContainer.new()
+	match_options.name = "QuickMatchOptions"
+	match_options.add_theme_constant_override("separation", 6)
+	match_options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	race_start_row.add_child(match_options)
+	_build_battlefield_picker(match_options)
+	_build_difficulty_picker(match_options)
 	race_confirm = _button(race_start_row, "", "ConfirmFaction", game._confirm_faction, true)
 	_primary_style(race_confirm)
 	race_navigation = HBoxContainer.new()
@@ -560,6 +567,28 @@ func _build_races() -> void:
 	_quiet_style(_button(race_navigation, TutorialLessons.text(["Stroje", "Costumes"]), "RaceWardrobe", game._open_wardrobe), "book")
 	_quiet_style(_button(race_navigation, L10n.t("Wróć"), "BackFromRace", game._back_from_race_selection))
 	select_race(game.selected_race)
+
+func _build_difficulty_picker(parent: Node) -> void:
+	var picker := OptionButton.new()
+	picker.name = "QuickDifficulty"
+	picker.custom_minimum_size.y = 58
+	picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	picker.fit_to_longest_item = false
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.tooltip_text = TutorialLessons.text([
+		"Poziom SI. Adaptacyjny zmienia taktykę tylko między meczami.",
+		"AI difficulty. Adaptive changes tactics only between matches."])
+	parent.add_child(picker)
+	Epic.option(picker, 18)
+	for i in QuickDuel.MODES.size():
+		var title := TutorialLessons.text(QuickDuel.TITLES[i])
+		if QuickDuel.MODES[i] == "adaptive":
+			title += " • " + TutorialLessons.text(QuickDuel.TIERS[game.account.adaptive_rank])
+		picker.add_item(TutorialLessons.text(["SI: %s", "AI: %s"]) % title)
+	picker.selected = maxi(0, QuickDuel.MODES.find(game.presentation.quick_difficulty))
+	picker.item_selected.connect(func(index: int) -> void:
+		game.presentation.quick_difficulty = QuickDuel.MODES[index]
+		game.presentation.save())
 
 func _build_battlefield_picker(parent: Node) -> void:
 	battlefield_choice = _button(parent, "", "BattlefieldSelection", _open_battlefield_picker)

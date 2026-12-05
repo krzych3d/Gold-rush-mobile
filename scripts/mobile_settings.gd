@@ -1,8 +1,10 @@
 extends RefCounted
-## Saved presentation preferences. Simulation rules never depend on this profile.
+## Device settings. Only the explicit Quick Play bot choice changes its decision policy.
+const QuickDuel = preload("res://scripts/quick_duel_difficulty.gd")
 const CONFIG_PATH := "user://presentation.cfg"
 const MODES := ["auto", "battery", "balanced", "high"]
 var quality := "auto"
+var quick_difficulty := "standard"
 var effective_quality := "balanced"
 var reduced_motion := false
 var music_enabled := true
@@ -20,6 +22,7 @@ func _init(path: String = CONFIG_PATH) -> void:
 	var config := ConfigFile.new()
 	if config.load(config_path) == OK:
 		quality = str(config.get_value("display", "quality", "auto"))
+		quick_difficulty = str(config.get_value("quick_duel", "difficulty", "standard"))
 		reduced_motion = bool(config.get_value("display", "reduced_motion", false))
 		music_enabled = bool(config.get_value("audio", "music", true))
 		campaign_voices = bool(config.get_value("audio", "campaign_voices", true))
@@ -27,6 +30,8 @@ func _init(path: String = CONFIG_PATH) -> void:
 		wave_summary_auto = bool(config.get_value("display", "wave_summary_auto", false))
 		language = str(config.get_value("interface", "language", language))
 		battlefield = str(config.get_value("display", "battlefield", "standard"))
+	if quick_difficulty not in QuickDuel.MODES:
+		quick_difficulty = "standard"
 	if battlefield not in ["standard", "dwarves", "goblins", "elves", "void"]:
 		battlefield = "standard"
 	if language not in ["pl", "en"]:
@@ -51,6 +56,7 @@ func apply_frame_limit() -> void:
 func save() -> void:
 	var config := ConfigFile.new()
 	config.set_value("display", "quality", quality)
+	config.set_value("quick_duel", "difficulty", quick_difficulty)
 	config.set_value("display", "reduced_motion", reduced_motion)
 	config.set_value("display", "show_fps", show_fps)
 	config.set_value("display", "wave_summary_auto", wave_summary_auto)

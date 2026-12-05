@@ -26,6 +26,7 @@ const FinaleCue = preload("res://scripts/battle_finale_cue.gd")
 const FinaleReveal = preload("res://scripts/battle_finale_reveal.gd")
 const FINALE_RISK_GOLD := 175
 const LobbyScreen = preload("res://scripts/lobby_screen.gd")
+const QuickDuel = preload("res://scripts/quick_duel_difficulty.gd")
 const MobileSettings = preload("res://scripts/mobile_settings.gd")
 const AccountProgress = preload("res://scripts/account_progress.gd")
 const Catalog = preload("res://scripts/game_catalog.gd")
@@ -104,6 +105,8 @@ var wave_summary_overlay: Control
 
 var selected_race := 0
 var bot_race := 1
+var quick_mode_at_start := "standard"
+var quick_tier_at_start := 1
 var bot_bank_level := 0
 var bot_raid_boost := 0
 var bot_ability_used := false
@@ -1076,6 +1079,8 @@ func _choose_faction(index: int) -> void:
 	selected_race = index
 	_prewarm_skin(index, _card_skin(index))
 	bot_race = rng.randi_range(0, 3)
+	quick_mode_at_start = presentation.quick_difficulty
+	quick_tier_at_start = QuickDuel.chosen_tier(quick_mode_at_start, account.adaptive_rank)
 	account_match_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	account_battle_seconds = 0.0
 	account_compressed_seconds = 0.0
@@ -1416,8 +1421,30 @@ func purchase_trap(side: int, path: int, kind: int, reserve: int = 0) -> bool:
 	return true
 
 func _bot_prepare() -> void:
-	if campaign_index >= 0 and campaign_state != null and campaign_state.rule() == "treasury": return
-	prepare_strategy(1, "adaptive")
+	if campaign_index >= 0:
+		if campaign_state != null and campaign_state.rule() == "treasury": return
+		prepare_strategy(1, "adaptive")
+		return
+	if tutorial_mode: return
+	match quick_tier_at_start:
+		0: _prepare_training_bot()
+		2: _prepare_veteran_bot()
+		_: prepare_strategy(1, "adaptive")
+
+func _prepare_training_bot() -> void:
+	# Fight back, but announce a readable rotation and commit fewer paid orders.
+	# Same money, costs, unit stats and free waves as the player.
+	var path := (wave - 1) % 3
+	if lane_defense(1, path) < 2.0:
+		purchase_trap(1, path, 0, 450)
+	purchase_unit(1, path, 1 if wave % 3 == 0 else 0, 425)
+
+func _prepare_veteran_bot() -> void:
+	# Use the same strongest defensive strategies available in Balance Lab,
+	# informed only by raids that have already happened.
+	var previous: Array = previous_kinds[0]
+	var heavy: bool = int(previous[1]) > maxi(int(previous[0]), int(previous[2]))
+	prepare_strategy(1, "turrets" if heavy else "guards")
 
 func lane_defense(side: int, path: int) -> float:
 	var strength := 0.0
@@ -1837,7 +1864,8 @@ func _check_vaults(ending_pressure: int = 0) -> bool:
 	var shards := 0
 	if is_inside_tree() and is_instance_valid(reward_ads) and not drawn:
 		shards = AccountProgress.Wallet.DUEL_WIN_REWARD if won else AccountProgress.Wallet.DUEL_LOSS_REWARD
-	account_reward = account.claim_match(account_match_id, won, rewarded_waves, account_battle_seconds, shards)
+	var adaptive_gold: int = maxi(gold[0], gold[1]) if quick_mode_at_start == "adaptive" and not drawn else -1
+	account_reward = account.claim_match(account_match_id, won, rewarded_waves, account_battle_seconds, shards, adaptive_gold)
 	if shards > 0 and account_reward.get("status") == "saved":
 		reward_ads.settle_duel_payouts()
 	if drawn:
@@ -1960,8 +1988,12 @@ func _show_cinematic_result(match_id_at_finish: String = "") -> void:
 	add_child(result_overlay)
 	result_overlay.play_again_requested.connect(_restart_match)
 	result_overlay.main_menu_requested.connect(_return_to_main_menu)
+	var result_detail: String = _duel_pressure_reason() if duel_end_pressure > 0 else victory_reason
+	if quick_mode_at_start == "adaptive" and account.adaptive_rank != quick_tier_at_start:
+		var titles: Array = QuickDuel.TIERS[account.adaptive_rank]
+		result_detail += "\n" + StoryCampaign.copy("Następny bot: %s", "Next bot: %s") % StoryCampaign.copy(titles[0], titles[1])
 	result_overlay.present(gold[1] <= 0 and gold[0] > 0,
-		gold[0] <= 0 and gold[1] <= 0, _duel_pressure_reason() if duel_end_pressure > 0 else victory_reason,
+		gold[0] <= 0 and gold[1] <= 0, result_detail,
 		wave, gold[0], gold[1], wave_ledger.match_deliveries())
 	# Sound is allowed during the reveal, while the result and XP tween wait.
 	if is_instance_valid(finale_reveal):

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Device-local account progression; battle stats never depend on account level.
 signal changed
+const QuickDuel = preload("res://scripts/quick_duel_difficulty.gd")
 const Wallet = preload("res://scripts/account_wallet.gd")
 const MAX_LEVEL := 20
 const UNLOCK_LEVELS := [1, 1, 5, 10]
@@ -18,6 +19,8 @@ var campaign_completed := PackedStringArray()
 var campaign_stars: Dictionary = {}
 var campaign_choices: Dictionary = {}
 var campaign_last_mission := ""
+var adaptive_rank := 1
+var adaptive_signal := 0
 var primary_valid := false
 var load_failed := false
 
@@ -89,6 +92,10 @@ func _load_file(path: String) -> bool:
 	var last = config.get_value("account", "campaign_last_mission", "")
 	if not last is String or last.length() > 100: return false
 	campaign_last_mission = last
+	var rank = config.get_value("quick_duel", "rank", 1)
+	var evidence = config.get_value("quick_duel", "signal", 0)
+	adaptive_rank = clampi(rank, 0, 2) if rank is int else 1
+	adaptive_signal = clampi(evidence, -1, 1) if evidence is int else 0
 	total_xp = value
 	claimed_matches = history
 	pending_duel_shards = payouts
@@ -109,6 +116,8 @@ func _save() -> bool:
 	config.set_value("account", "campaign_stars", campaign_stars)
 	config.set_value("account", "campaign_choices", campaign_choices)
 	config.set_value("account", "campaign_last_mission", campaign_last_mission)
+	config.set_value("quick_duel", "rank", adaptive_rank)
+	config.set_value("quick_duel", "signal", adaptive_signal)
 	var temporary: String = config_path + ".pending"
 	if config.save(temporary) != OK:
 		return false
@@ -132,7 +141,7 @@ func remember_campaign(mission_id: String) -> bool:
 		return false
 	return true
 
-func claim_match(match_id: String, victory: bool, finished_waves: int, battle_seconds: float, shards: int = 0) -> Dictionary:
+func claim_match(match_id: String, victory: bool, finished_waves: int, battle_seconds: float, shards: int = 0, adaptive_gold: int = -1) -> Dictionary:
 	var before: int = level()
 	var result := {"gained": 0, "before_level": before, "level": before, "before_xp": total_xp, "after_xp": total_xp, "unlocked": [], "status": "ineligible"}
 	if match_id.is_empty() or match_id.length() > 128 or finished_waves < 1 or battle_seconds <= 0.0:
@@ -147,6 +156,11 @@ func claim_match(match_id: String, victory: bool, finished_waves: int, battle_se
 		return result
 	var old_xp: int = total_xp
 	var old_history: PackedStringArray = claimed_matches.duplicate()
+	var old_adaptive := Vector2i(adaptive_rank, adaptive_signal)
+	if adaptive_gold >= 0:
+		var next := QuickDuel.observe(adaptive_rank, adaptive_signal, victory, finished_waves, adaptive_gold)
+		adaptive_rank = next.x
+		adaptive_signal = next.y
 	var earned: int = (MATCH_WIN_XP if victory else MATCH_LOSS_XP) + WAVE_XP * clampi(finished_waves, 0, MAX_REWARDED_WAVES)
 	total_xp = mini(xp_for_level(MAX_LEVEL), total_xp + earned)
 	claimed_matches.append(match_id)
@@ -157,6 +171,8 @@ func claim_match(match_id: String, victory: bool, finished_waves: int, battle_se
 	if not _save():
 		total_xp = old_xp
 		claimed_matches = old_history
+		adaptive_rank = old_adaptive.x
+		adaptive_signal = old_adaptive.y
 		if shards > 0:
 			pending_duel_shards.erase(match_id)
 		result["status"] = "save_failed"
