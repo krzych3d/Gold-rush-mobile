@@ -94,12 +94,68 @@ func _run() -> void:
 	fast.remaining = 0.02
 	fast._on_match_clock()
 	require(fast.phase == "PREP" and is_equal_approx(fast.remaining, fast.PREP_TIME), "Fast clock consumed part of next prep")
+	var campaign_normal = await fixture(false)
 	var campaign = await fixture(false)
-	campaign._start_campaign(0)
-	campaign.battle_shell.sync()
-	require(campaign.campaign_index == 0 and not campaign.can_change_battle_speed()
-		and not campaign.battle_shell.speed_button.visible, "Campaign exposed the Quick Play speed button")
+	campaign_normal.hide()
+	fast.hide()
+	for g in [campaign_normal, campaign]:
+		g.rng.seed = 273
+		g._start_campaign(0)
+		require(g.campaign_index == 0 and is_instance_valid(g.campaign_overlay) and g.battle_speed == 1,
+			"Campaign briefing or normal speed missing")
+		var briefing_clock: float = g.remaining
+		g.toggle_battle_speed()
+		g._on_match_clock()
+		require(g.battle_speed == 1 and g.remaining == briefing_clock, "Campaign briefing didn't pause combat/speed")
+		g._close_campaign_overlay()
+		g.gold = [1600, 1600]
+		g.purchase_guard(0, 1)
+		g.purchase_trap(1, 0, 1)
+		g.purchase_unit(0, 1, 1)
+	var story_button := campaign.battle_shell.speed_button as Button
+	for dimensions in [Vector2i(540, 960), Vector2i(960, 540)]:
+		root.size = dimensions
+		campaign.size = Vector2(dimensions)
+		for _frame in 5: await process_frame
+		require(story_button.is_visible_in_tree() and not story_button.disabled and story_button.text == "×1",
+			"Campaign speed is not offered before the first attack")
+		var before := [story_button.get_global_rect(), campaign.battlefield_frame.get_global_rect(), campaign.battle_shell.dock.get_global_rect()]
+		await tap(story_button)
+		require(campaign.battle_speed == 2 and story_button.text == "×2", "Real tap did not change campaign speed")
+		require(before == [story_button.get_global_rect(), campaign.battlefield_frame.get_global_rect(), campaign.battle_shell.dock.get_global_rect()],
+			"Campaign toggle shifted the board or dock")
+		await tap(story_button)
+		require(campaign.battle_speed == 1, "Second campaign tap did not restore normal speed")
+	campaign.toggle_battle_speed()
+	var campaign_prep: float = campaign.remaining
+	campaign._on_match_clock()
+	campaign_normal._on_match_clock()
+	require(is_equal_approx(campaign_prep - float(campaign.remaining), campaign.SIM_STEP),
+		"Campaign speed shortened preparation")
+	campaign_normal._begin_attack()
+	campaign._begin_attack()
+	for _step in 80:
+		campaign_normal._on_match_clock()
+		campaign_normal._on_match_clock()
+		campaign._on_match_clock()
+		require(state(campaign_normal) == state(campaign) and is_equal_approx(campaign_normal.remaining, campaign.remaining)
+			and is_equal_approx(campaign_normal.campaign_state.battle_seconds, campaign.campaign_state.battle_seconds)
+			and campaign_normal.campaign_delivered == campaign.campaign_delivered,
+			"Campaign goals or deterministic simulation differ at ×2")
+	campaign._present_campaign("intro")
+	var frozen := state(campaign)
+	var frozen_remaining: float = campaign.remaining
+	campaign._on_match_clock()
+	require(frozen == state(campaign) and is_equal_approx(frozen_remaining, campaign.remaining),
+		"Fast combat advanced through a campaign dialogue")
+	campaign._close_campaign_overlay()
+	campaign.remaining = 0.02
+	campaign._on_match_clock()
+	require(campaign.phase == "PREP" and is_equal_approx(campaign.remaining, campaign.PREP_TIME),
+		"Fast campaign clock consumed the next prep")
+	require(is_instance_valid(campaign.campaign_overlay), "Chapter-one interlude skipped")
 	await Drain.free_game(self, campaign)
+	await Drain.free_game(self, campaign_normal)
 	var tutorial = await fixture(false)
 	tutorial._start_tutorial(0)
 	require(is_instance_valid(tutorial.tutorial_session) and not tutorial.can_change_battle_speed(),
@@ -108,5 +164,5 @@ func _run() -> void:
 	await Drain.free_game(self, fast)
 	await Drain.free_game(self, normal)
 	if not failed:
-		print("Battle speed PASSED: real taps, stable portrait and landscape, timekeeping, bit-for-bit paired combat state and normal prep/campaign")
+		print("Battle speed PASSED: real taps, stable portrait and landscape, timekeeping, bit-for-bit paired combat state and campaign dialogue and normal preparation")
 	quit(1 if failed else 0)

@@ -1610,10 +1610,10 @@ func _spawn(side: int, path: int, kind: int, offset: float) -> void:
 	units.append({"side": side, "lane": path, "kind": kind, "position": offset, "previous_position": offset, "returning": false, "steal_timer": 0.0, "health": unit_health, "max_health": unit_health, "speed": unit_speed, "capacity": unit_capacity, "carried": 0, "stunned": 0.0, "disarmed": false, "frenzy": side_ability(side) and side_race(side) == 1, "shadow_evasion": side_ability(side) and side_race(side) == 3, "triggered": [], "action": "walk", "action_time": 0.0, "hit_time": 0.0, "attack_time": 0.0})
 
 func can_change_battle_speed() -> bool:
-	return campaign_index < 0 and not tutorial_mode and not is_instance_valid(tutorial_session) and phase in ["PREP", "ATTACK"]
+	return not tutorial_mode and not is_instance_valid(tutorial_session) and phase in ["PREP", "ATTACK"]
 
 func toggle_battle_speed() -> void:
-	if not can_change_battle_speed():
+	if not can_change_battle_speed() or _match_clock_paused():
 		return
 	battle_speed = 2 if battle_speed == 1 else 1
 	if is_instance_valid(battle_shell):
@@ -1634,8 +1634,10 @@ func _on_match_clock() -> void:
 		return
 	for unit in units:
 		unit["speed_batch_start"] = float(unit["position"])
+	var current_wave := wave
 	_tick()
-	if phase == "ATTACK":
+	# Mid-wave campaign scenes pause the second step just like the normal timer.
+	if phase == "ATTACK" and wave == current_wave and not _match_clock_paused():
 		var previous_seconds := account_battle_seconds
 		_tick()
 		# Optional ad eligibility counts actual time, not the extra simulated step.
