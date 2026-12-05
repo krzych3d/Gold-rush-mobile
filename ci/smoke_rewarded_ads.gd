@@ -181,6 +181,13 @@ func _callbacks() -> void:
 	service.request_reward(match_id(4))
 	service.provider.failed.emit(service.current_token, "load")
 	require(service.state == "unavailable" and service.wallet.balance == 100, "Offline/load failure pays a reward")
+	authorize(service, 5)
+	service.request_reward(match_id(5))
+	var failed_show: String = service.current_token
+	service.provider.loaded.emit(failed_show)
+	service.provider.failed.emit(failed_show, "show")
+	service.provider.earned.emit(failed_show)
+	require(service.state == "unavailable" and service.wallet.balance == 100, "A show failure followed by a stale callback pays a reward")
 	service.show_privacy_options()
 	require(service.provider.privacy_count == 1 and not service.privacy_busy, "Privacy entry point does not complete independently of ads")
 	service.queue_free()

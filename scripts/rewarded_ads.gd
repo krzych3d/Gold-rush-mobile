@@ -77,7 +77,7 @@ func request_reward(match_id: String) -> bool:
 		return false
 	_prune_receipts()
 	current_token = Crypto.new().generate_random_bytes(16).hex_encode()
-	receipts[current_token] = {"match": match_id, "shown": false, "earned": false, "saved": false, "closed_at": 0}
+	receipts[current_token] = {"match": match_id, "shown": false, "earned": false, "saved": false, "failed": false, "closed_at": 0}
 	state = "loading"
 	set_process(true)
 	loading_seconds = 0.0
@@ -107,7 +107,7 @@ func _on_shown(token: String) -> void:
 	if token == current_token and state == "showing": changed.emit()
 
 func _on_earned(token: String) -> void:
-	if not receipts.has(token) or not receipts[token]["shown"] or receipts[token]["earned"]:
+	if not receipts.has(token) or not receipts[token]["shown"] or receipts[token]["earned"] or receipts[token]["failed"]:
 		return
 	var receipt: Dictionary = receipts[token]
 	if int(receipt["closed_at"]) > 0 and Time.get_ticks_msec() - int(receipt["closed_at"]) > 120000:
@@ -149,8 +149,10 @@ func _on_closed(token: String) -> void:
 		changed.emit()
 
 func _on_failed(token: String, _stage: String) -> void:
-	if token != current_token or not receipts.has(token): return
+	if not receipts.has(token): return
+	receipts[token]["failed"] = true
 	receipts[token]["closed_at"] = Time.get_ticks_msec()
+	if token != current_token: return
 	state = _settled_state("unavailable")
 	set_process(false)
 	fullscreen_changed.emit(false)

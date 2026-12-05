@@ -26,11 +26,24 @@ Mobile Ads **24.9.0** and UMP **4.0.0**. Ads require Android 7/API 24 or later.
 the AARs; generated dependencies and AARs are not committed. Native libraries
 stay compressed to limit APK size. Battle processing does not poll ads.
 
-Debug builds always use Google's official demonstration App ID and rewarded ad
-unit. They do **not** generate advertising revenue. Release exports omit the ads
-bridge and SDK unless both publisher IDs are set in `config/rewarded_ads.cfg`.
-Those public IDs must come from the owner's AdMob app and rewarded ad unit.
-The Android progress bridge remains included when advertisements are disabled.
+An ad-enabled preview must use Gradle and the native plugin. The previous
+non-Gradle Android previews excluded the bridge and did not declare Internet,
+so they could not load even a demo ad.
+
+For a **test-only** preview, use the separate preview package and its existing
+preview certificate, keep `INTERNET` enabled, and stage a config containing only
+`[admob] enable_live_ads=false` and `[runtime] preview_test_ads=true` (one key per
+line under its INI section). Use the Android debug export and
+`ci/prepare_android_ads.py --preview-no-backup` in a disposable export stage.
+The local Gradle archive can be given via `--gradle-distribution`; it is checked
+against the pinned SHA-256. Run `ci/verify_preview_test_ads.py NEW.apk PREVIOUS.apk
+--tools PATH_TO_ANDROID_BUILD_TOOLS` before distribution. It checks the preview
+package/certificate, installed SDK/bridge markers, and rejects publisher IDs.
+
+The preview uses only [Google's demo units](https://developers.google.com/admob/android/test-ads)
+and does **not** earn revenue. Keep release ads disabled unless
+`enable_live_ads` is set explicitly and both IDs belong to the same publisher.
+The Android progress bridge stays included when advertisements are disabled.
 
 After an explicit reward tap, UMP updates consent information and presents any
 required consent form before SDK initialization or an ad request. Privacy choices

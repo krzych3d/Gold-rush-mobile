@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the Godot4.2.2 Gradle template and compile the native rewarded bridge."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -15,6 +16,8 @@ GRADLE_SHA256 = "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--templates-dir", type=Path, default=Path.home() / ".local/share/godot/export_templates/4.2.2.stable")
+    parser.add_argument("--gradle-distribution", type=Path, help="Use an already downloaded, pinned Gradle 8.11.1 distribution")
+    parser.add_argument("--preview-no-backup", action="store_true", help="Keep test APK data out of Android backup")
     args = parser.parse_args()
     source = args.templates_dir / "android_source.zip"
     build = ROOT / "android/build"
@@ -47,10 +50,16 @@ def main():
         "    packagingOptions {", "    packagingOptions {\n        jniLibs {\n            useLegacyPackaging true\n            keepDebugSymbols += ['**/*.so']\n        }", 1
     ))
     wrapper_config = build / "gradle/wrapper/gradle-wrapper.properties"
+    distribution_url = "https\\://services.gradle.org/distributions/gradle-8.11.1-bin.zip"
+    if args.gradle_distribution is not None:
+        with args.gradle_distribution.open("rb") as distribution:
+            if hashlib.file_digest(distribution, "sha256").hexdigest() != GRADLE_SHA256:
+                raise ValueError("Gradle distribution does not match the pinned SHA256")
+        distribution_url = args.gradle_distribution.resolve().as_uri()
     wrapper_config.write_text(
         "distributionBase=GRADLE_USER_HOME\n"
         "distributionPath=wrapper/dists\n"
-        "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-bin.zip\n"
+        f"distributionUrl={distribution_url}\n"
         f"distributionSha256Sum={GRADLE_SHA256}\n"
         "networkTimeout=60000\n"
         "validateDistributionUrl=true\n"
@@ -69,7 +78,11 @@ def main():
     document = ET.parse(manifest)
     application = document.getroot().find("application")
     prefix = "{http://schemas.android.com/apk/res/android}"
-    for key, value in {"allowBackup": "true", "fullBackupContent": "@xml/vault_wars_backup_rules", "dataExtractionRules": "@xml/vault_wars_data_extraction_rules", "restoreAnyVersion": "false"}.items():
+    backup_settings = {"allowBackup": "false"} if args.preview_no_backup else {
+        "allowBackup": "true", "fullBackupContent": "@xml/vault_wars_backup_rules",
+        "dataExtractionRules": "@xml/vault_wars_data_extraction_rules", "restoreAnyVersion": "false",
+    }
+    for key, value in backup_settings.items():
         application.set(prefix + key, value)
     document.write(manifest, encoding="utf-8", xml_declaration=True)
     native = ROOT / "native/rewarded_ads"
