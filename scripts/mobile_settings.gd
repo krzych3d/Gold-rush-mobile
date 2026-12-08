@@ -20,7 +20,7 @@ var config_path := CONFIG_PATH
 func _init(path: String = CONFIG_PATH) -> void:
 	config_path = path
 	var config := ConfigFile.new()
-	if config.load(config_path) == OK:
+	if not path.is_empty() and config.load(config_path) == OK:
 		quality = str(config.get_value("display", "quality", "auto"))
 		quick_difficulty = str(config.get_value("quick_duel", "difficulty", "standard"))
 		reduced_motion = bool(config.get_value("display", "reduced_motion", false))
@@ -54,6 +54,7 @@ func apply_frame_limit() -> void:
 	Engine.max_fps = 30 if effective_quality == "battery" else 60
 
 func save() -> void:
+	if config_path.is_empty(): return
 	var config := ConfigFile.new()
 	config.set_value("display", "quality", quality)
 	config.set_value("quick_duel", "difficulty", quick_difficulty)

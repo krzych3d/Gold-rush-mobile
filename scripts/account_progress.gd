@@ -26,6 +26,7 @@ var load_failed := false
 
 func _init(path: String = "user://account_progress.cfg") -> void:
 	config_path = path
+	if path.is_empty(): return
 	primary_valid = _load_file(config_path)
 	if not primary_valid:
 		var restored: bool = _load_file(config_path + ".bak")
@@ -105,7 +106,7 @@ func _load_file(path: String) -> bool:
 	return true
 
 func _save() -> bool:
-	if load_failed:
+	if config_path.is_empty() or load_failed:
 		return false
 	var config := ConfigFile.new()
 	config.set_value("account", "version", 1)

@@ -7,6 +7,9 @@ var visited := 0
 var clicked := 0
 const ACCOUNT := "user://qa-guided-tutorial-account.cfg"
 const SETTINGS := "user://qa-guided-tutorial-settings.cfg"
+const WARDROBE := "user://qa-guided-tutorial-wardrobe.cfg"
+const WALLET := "user://qa-guided-tutorial-wallet.cfg"
+const MATCH := "00112233445566778899aabbccddeeff"
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -42,12 +45,27 @@ func english(text: String) -> bool:
 			return false
 	return true
 
+func save_snapshot() -> Dictionary:
+	var snapshot := {}
+	for path in [ACCOUNT, SETTINGS, WARDROBE, WALLET]:
+		for suffix in ["", ".bak", ".pending"]:
+			var file: String = path + suffix
+			snapshot[file] = FileAccess.get_sha256(file) if FileAccess.file_exists(file) else "<missing>"
+	return snapshot
+
 func run() -> void:
 	root.size = Vector2i(720, 1280)
+	for arg in OS.get_cmdline_user_args():
+		var dimensions := arg.split("x")
+		if dimensions.size() == 2:
+			root.size = Vector2i(int(dimensions[0]), int(dimensions[1]))
 	game = load("res://main.tscn").instantiate()
 	game.account = game.AccountProgress.new(ACCOUNT)
 	game.presentation = game.MobileSettings.new(SETTINGS)
 	game.presentation.language = "pl"
+	game.wardrobe = game.CosmeticLoadout.new(WARDROBE)
+	var service = root.get_node("RewardedAds")
+	service.wallet = service.Wallet.new(WALLET)
 	root.add_child(game)
 	await frames()
 	var tutorial := game.main_menu_overlay.find_child("OpenTutorial", true, false) as Button
@@ -189,8 +207,12 @@ func run() -> void:
 	board.gold = [1000, 0]
 	if not require(not board._check_vaults() and board.result_overlay == null and game.account.total_xp == 0 and not FileAccess.file_exists(ACCOUNT), "Tutorial can farm match rewards or writes account progress"):
 		return
-	game._navigate_back()
-	if not require(game.tutorial_session == null and game.help_overlay.visible, "Android Back cannot return to the lesson list"):
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	await frames()
+	if not require(game.tutorial_session == null and is_instance_valid(game.help_overlay) and game.help_overlay.visible, "One Back input must return to the lesson list without closing it"):
 		return
 	game._close_how_to_play()
 	game._choose_faction(1)
@@ -198,10 +220,46 @@ func run() -> void:
 	var real_gold: Array = game.gold.duplicate()
 	var real_orders: Array = game.orders.duplicate(true)
 	var remaining: float = game.remaining
+	# Stage an earned but unsettled reward AFTER host initialization. Before
+	# the fix the sandbox bound the global service, consuming this payout.
+	var service_receipt: Dictionary = game.account.claim_match(MATCH, true, 1, 21.0, 10)
+	game.account.remember_campaign("qa-existing-mission")
+	game.wardrobe.equip(1, "classic", game.account, service.wallet)
+	game.presentation.save()
+	var files_before := save_snapshot()
+	var pending_visual := {"after_xp": game.account.total_xp, "mark": "host-only"}
+	set_meta(game.PENDING_REWARD_META, pending_visual)
+	if not require(service_receipt.get("status", "") == "saved" and game.account.pending_duel_shards.has(MATCH), "Save regression fixture did not seed its pending reward"):
+		return
 	game._show_how_to_play()
 	game._start_tutorial(14)
 	await frames()
-	game.tutorial_session.set_process(false)
+	coach = game.tutorial_session
+	coach.set_process(false)
+	board = coach.sandbox
+	if not require(board.account != game.account and board.presentation != game.presentation and board.wardrobe != game.wardrobe and board.reward_ads == null and service.duel_account == game.account, "Tutorial is still connected to real progress, settings, cosmetics or rewards"):
+		return
+	if not require(not board.account.remember_campaign("must-not-save") and not board.wardrobe._save() and board._wallet() == null, "Tutorial profiles unexpectedly support saving"):
+		return
+	board.presentation.save()
+	coach.start_chapter(0)
+	await tap(coach.next_button)
+	for route in [0, 1, 2]:
+		coach._reveal_target()
+		await frames()
+		await tap(board.controls[route])
+	await tap(coach.next_button)
+	await tap(board.controls[9])
+	if not require(coach.current_step()["goal"] == "pickup", "Failed to reach the replay-recovery example"):
+		return
+	board.units.clear()
+	for _tick in 1000:
+		coach.simulate_step()
+	if not require(coach.demo_failed and not coach.step_done and not coach.next_button.visible and coach.replay_button.visible, "A failed example hangs or can be falsely passed"):
+		return
+	await tap(coach.replay_button)
+	if not require(coach.step_index == 0 and not coach.demo_failed and board.units.size() == 1, "Repeat does not recover the failed example"):
+		return
 	for _index in 200:
 		game._tick()
 	if not require(game.phase == "PREP" and game.remaining == remaining and game.gold == real_gold and game.orders == real_orders and not game.purchase_training(0), "Opening a faction lesson changes or spends from the real match"):
@@ -211,7 +269,13 @@ func run() -> void:
 	game._tick()
 	if not require(game.remaining < remaining and not game.controls[4].disabled and game.selection_layer == null and game.gold == real_gold and game.orders == real_orders, "The original match and controls do not resume after exit, or the hub opens a new faction selection"):
 		return
-	DirAccess.remove_absolute(SETTINGS)
+	if not require(save_snapshot() == files_before and game.account.pending_duel_shards.get(MATCH, 0) == 10 and service.duel_payout(MATCH) == 0 and get_meta(game.PENDING_REWARD_META, {}) == pending_visual, "Tutorial modified a save/backup, settled a reward, or consumed the host reward handoff"):
+		return
+	remove_meta(game.PENDING_REWARD_META)
+	for path in [ACCOUNT, SETTINGS, WARDROBE, WALLET]:
+		for suffix in ["", ".bak", ".pending"]:
+			if FileAccess.file_exists(path + suffix):
+				DirAccess.remove_absolute(path + suffix)
 	await preload("res://ci/drain_game_audio.gd").free_game(self, game)
 	print("Guided tutorial PASSED: 15 clickable lessons in four topics and PL/EN; %d steps, %d real clicks, no countdown, action gating, outcomes, pause/repeat, seven sizes, unlocked previews and isolated XP/match state" % [visited, clicked])
 	quit(0)

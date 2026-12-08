@@ -4,6 +4,7 @@ extends Control
 const Lessons = preload("res://scripts/tutorial_lessons.gd")
 const Epic = preload("res://scripts/epic_theme.gd")
 const MobileLayout = preload("res://scripts/mobile_layout.gd")
+const DEMO_LIMIT := 45.0 # Simulated time only; pausing never consumes it.
 var host
 var sandbox
 var chapter_index := 0
@@ -12,6 +13,8 @@ var chapters: Array = []
 var setup_in_progress := false
 var completed := false
 var step_done := false
+var demo_failed := false
+var demo_elapsed := 0.0
 var simulation_running := false
 var paused := false
 var closing := false
@@ -20,6 +23,8 @@ var step_serial := 0
 var demo_serial := 0
 var marker_before := 0
 var delivery_gold := 0
+var shield_before := 0.0
+var guard_health_before := 0.0
 var demo_actor: Dictionary = {}
 var mount: Control
 var panel: PanelContainer
@@ -67,10 +72,21 @@ func _ready() -> void:
 	sandbox = load("res://main.tscn").instantiate()
 	sandbox.tutorial_mode = true
 	sandbox.tutorial_coach = self
-	sandbox.account = host.account
-	sandbox.presentation = host.presentation
+	sandbox.account = sandbox.AccountProgress.new("")
+	sandbox.wardrobe = sandbox.CosmeticLoadout.new("")
+	sandbox.presentation = sandbox.MobileSettings.new("")
+	var options = sandbox.presentation
+	options.language = host.presentation.language
+	options.quality = host.presentation.quality
+	options.effective_quality = host.presentation.effective_quality
+	options.reduced_motion = host.presentation.reduced_motion
+	options.music_enabled = false
+	options.show_fps = host.presentation.show_fps
 	sandbox.name = "TutorialSandbox"
 	mount.add_child(sandbox)
+	# ScrollContainer positions its children on its deferred layout pass.
+	# Follow that pass so the touch mask never covers a freshly scrolled card.
+	sandbox.battle_shell.drawer.sort_children.connect(_sync_focus)
 	for _index in 4:
 		var shade := ColorRect.new()
 		shade.color = Color(0.01, 0.02, 0.06, 0.60)
@@ -230,11 +246,15 @@ func _clear_demo() -> void:
 	sandbox.fallen_actors.clear()
 	sandbox.deposit_actors.clear()
 	demo_actor = {}
+	shield_before = 0.0
+	guard_health_before = 0.0
 	sandbox.phase = "PREP"
 
 func _enter_step() -> void:
 	step_serial += 1
 	step_done = false
+	demo_failed = false
+	demo_elapsed = 0.0
 	accumulator = 0.0
 	ui_elapsed = 0.0
 	var data: Dictionary = current_step()
@@ -368,8 +388,15 @@ func rebuild_language() -> void:
 	progress.text = copy("LEKCJA %d/%d  ·  KROK %d/%d", "LESSON %d/%d  ·  STEP %d/%d") % [chapter_index + 1, chapters.size(), step_index + 1, total_steps]
 	progress_meter.max_value = total_steps
 	progress_meter.value = step_index + 1
+	sandbox.presentation.language = host.presentation.language
 	heading.text = copy("Lekcja ukończona", "Lesson complete") if completed else Lessons.text(current_step()["title"])
-	body.text = copy("Możesz powtórzyć tę lekcję albo przejść dalej. Zapis gry pozostał bez zmian.", "Repeat this lesson or continue. Your game save has not changed.") if completed else Lessons.text(current_step()["body"])
+	body.text = Lessons.text(current_step()["body"])
+	if completed:
+		body.text = copy("Ćwiczenie nie zmienia postępów w grze.", "Practice does not change your game progress.")
+		if chapter_index + 1 == chapters.size():
+			heading.text = copy("Ostatnia lekcja ukończona", "Final lesson complete")
+	elif demo_failed:
+		body.text = copy("Pokaz nie osiągnął celu. Stuknij „Powtórz”, by zacząć lekcję od nowa.", "The example did not reach its goal. Tap Repeat to restart the lesson.")
 	var lessons_button := find_child("TutorialLessons", true, false) as Button
 	lessons_button.text = copy("Lekcje", "Lessons")
 	next_button.text = copy("Następna", "Next lesson") if completed and chapter_index + 1 < chapters.size() else copy("Zakończ", "Finish") if completed else copy("Dalej", "Next")
@@ -381,7 +408,9 @@ func rebuild_language() -> void:
 	pause_button.disabled = not can_pause
 	pause_button.visible = can_pause
 	if completed:
-		step_hint.text = copy("Dobra robota!", "Lesson finished!")
+		step_hint.text = copy("Dobra robota!", "Well done!")
+	elif demo_failed:
+		step_hint.text = copy("Możesz też wrócić do listy lekcji.", "You can also return to the lesson list.")
 	elif step_done:
 		step_hint.text = copy("Przykład zakończony. Możesz iść dalej.", "Example finished. You can continue.")
 	elif action == "observe":
@@ -449,7 +478,11 @@ func launch_demo() -> void:
 			_spawn(0, -1, 0.0, 0)
 			sandbox.raid_boost = level
 			_spawn(0, -1, 0.0, 2)
-		"shield": _spawn(1, 1, 0.80)
+		"shield":
+			if not sandbox.guards.is_empty():
+				shield_before = float(sandbox.guards[0].get("shield", 0.0))
+				guard_health_before = float(sandbox.guards[0]["health"])
+			_spawn(1, 1, 0.80)
 		"frenzy":
 			sandbox.phase = "PREP"
 			sandbox.purchase_guard(1, 1)
@@ -466,11 +499,14 @@ func _goal_met(goal: String) -> bool:
 		"delivery": return sandbox.units.is_empty() and sandbox.deposit_actors.is_empty() and int(sandbox.gold[0]) > delivery_gold
 		"disarmed": return not demo_actor.is_empty() and bool(demo_actor["disarmed"])
 		"damaged": return not demo_actor.is_empty() and float(demo_actor["health"]) < float(demo_actor["max_health"])
-		"defended": return sandbox.units.is_empty() and sandbox.fallen_actors.is_empty()
+		"defended": return not demo_actor.is_empty() and float(demo_actor["health"]) <= 0.0 and sandbox.units.is_empty() and sandbox.fallen_actors.is_empty()
 		"stunned": return not demo_actor.is_empty() and float(demo_actor["stunned"]) > 1.0
 		"tower_removed": return sandbox.traps[0].is_empty() and not demo_actor.is_empty() and bool(demo_actor["disarmed"])
 		"trained_ahead": return sandbox.units.size() == 2 and float(sandbox.units[1]["position"]) > float(sandbox.units[0]["position"]) + 0.045
-		"shield_hit": return not sandbox.guards.is_empty() and float(sandbox.guards[0].get("shield", 0.0)) < sandbox.Rules.IRON_SHIELD
+		"shield_hit":
+			if not sandbox.guards.is_empty():
+				var guard: Dictionary = sandbox.guards[0]
+				return float(guard.get("shield", 0.0)) < shield_before and float(guard["health"]) == guard_health_before
 		"frenzy_hit": return not demo_actor.is_empty() and bool(demo_actor.get("frenzy", false)) and float(demo_actor.get("attack_time", 0.0)) > 0.0
 		"evaded": return not demo_actor.is_empty() and not bool(demo_actor.get("shadow_evasion", true)) and float(demo_actor["health"]) == float(demo_actor["max_health"])
 	return false
@@ -479,8 +515,13 @@ func simulate_step(dt: float = 0.05) -> void:
 	if closing or not simulation_running or paused or step_done:
 		return
 	sandbox._simulate(dt)
+	demo_elapsed += dt
 	if _goal_met(str(current_step()["goal"])):
 		step_done = true
+		simulation_running = false
+		rebuild_language()
+	elif demo_elapsed >= DEMO_LIMIT:
+		demo_failed = true
 		simulation_running = false
 		rebuild_language()
 	else:
@@ -515,7 +556,7 @@ func _actor_rect(data: Dictionary, is_guard: bool = false) -> Rect2:
 	return Rect2(point + Vector2(-42, -height), Vector2(84, height + 12))
 
 func _sync_focus() -> void:
-	if not is_instance_valid(sandbox.arena) or chapters.is_empty():
+	if closing or not is_instance_valid(sandbox.arena) or chapters.is_empty() or masks.size() != 4:
 		return
 	mount_rect = Rect2(mount.position, mount.size)
 	var target: String = "arena" if completed else str(current_step()["target"])

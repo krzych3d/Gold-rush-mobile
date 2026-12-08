@@ -1168,7 +1168,7 @@ func _layout_home(safe: Rect2) -> void:
 	home_dock.offset_bottom = bottom
 
 func _build_tutorial() -> void:
-	_heading(TutorialLessons.text(["SAMOUCZEK", "TUTORIAL"]), TutorialLessons.text(["Osobna plansza, bez odliczania i zmian w zapisie gry.", "A separate training board, with no countdown or changes to your save."]))
+	_heading(TutorialLessons.text(["SAMOUCZEK", "TUTORIAL"]), TutorialLessons.text(["Ćwicz bez odliczania. Samouczek nie zmienia postępów w grze.", "Practice without a countdown. The tutorial does not change your game progress."]))
 	var introduction := _panel(content)
 	var begin := _button(introduction, TutorialLessons.text(["Zacznij od podstaw", "Start with the basics"]), "BeginFromHowTo", game._start_tutorial.bind(0), true)
 	Epic.button(begin, true, 22)

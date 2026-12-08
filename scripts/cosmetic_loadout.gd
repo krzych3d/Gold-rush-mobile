@@ -9,6 +9,7 @@ var load_failed := false
 
 func _init(path: String = "user://wardrobe.cfg") -> void:
 	config_path = path
+	if path.is_empty(): return
 	primary_valid = _load_file(config_path)
 	if not primary_valid:
 		var recovered: bool = _load_file(config_path + ".bak")
@@ -46,7 +47,7 @@ func equip(race: int, id: String, account, wallet = null) -> String:
 	return "saved"
 
 func _save() -> bool:
-	if load_failed:
+	if config_path.is_empty() or load_failed:
 		return false
 	var config := ConfigFile.new()
 	config.set_value("wardrobe", "version", 1)

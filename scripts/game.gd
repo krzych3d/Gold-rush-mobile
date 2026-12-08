@@ -259,22 +259,26 @@ var shrine_texture: Texture2D = preload("res://assets/world/ancient_shrine.svg")
 var banner_texture: Texture2D = preload("res://assets/world/war_banner.svg")
 
 func _ready() -> void:
-	if reward_ads == null:
-		reward_ads = get_node_or_null("/root/RewardedAds")
-	if is_instance_valid(reward_ads):
-		reward_ads.bind_duel_account(account, wardrobe.selected)
-	if get_tree().has_meta(PENDING_REWARD_META):
-		var pending = get_tree().get_meta(PENDING_REWARD_META)
-		if pending is Dictionary and int(pending.get("after_xp", -1)) == account.total_xp:
-			pending_account_reward = pending.duplicate(true)
-		get_tree().remove_meta(PENDING_REWARD_META)
-	if OS.has_feature("android"):
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR)
-	var map_wallet = _wallet()
-	if map_wallet != null:
-		map_wallet.migrate_battlefields(presentation.battlefield)
-	if not _set_battlefield(presentation.battlefield, false):
+	if tutorial_mode:
+		# A lesson never consumes scene handoffs, migrates inventory or settles real rewards.
 		_set_battlefield(Battlefields.IDS[0], false)
+	else:
+		if reward_ads == null:
+			reward_ads = get_node_or_null("/root/RewardedAds")
+		if is_instance_valid(reward_ads):
+			reward_ads.bind_duel_account(account, wardrobe.selected)
+		if get_tree().has_meta(PENDING_REWARD_META):
+			var pending = get_tree().get_meta(PENDING_REWARD_META)
+			if pending is Dictionary and int(pending.get("after_xp", -1)) == account.total_xp:
+				pending_account_reward = pending.duplicate(true)
+			get_tree().remove_meta(PENDING_REWARD_META)
+		if OS.has_feature("android"):
+			DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR)
+		var map_wallet = _wallet()
+		if map_wallet != null:
+			map_wallet.migrate_battlefields(presentation.battlefield)
+		if not _set_battlefield(presentation.battlefield, false):
+			_set_battlefield(Battlefields.IDS[0], false)
 	L10n.set_language(presentation.language)
 	_set_message(message_key)
 	rng.randomize()
@@ -975,7 +979,7 @@ func _process(delta: float) -> void:
 	presentation.observe_fps(delta, Engine.get_frames_per_second())
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not tutorial_mode:
 		_navigate_back()
 
 func _show_how_to_play() -> void:
@@ -2102,7 +2106,7 @@ func _dismiss_menu_confirmation() -> void:
 		menu_confirmation = null
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if not tutorial_mode and event.is_action_pressed("ui_cancel"):
 		_navigate_back()
 		get_viewport().set_input_as_handled()
 
@@ -2798,7 +2802,7 @@ func _card_skin(race: int) -> String:
 	return _equipped_skin(race)
 
 func _wallet():
-	return reward_ads.wallet if is_instance_valid(reward_ads) else null
+	return reward_ads.wallet if not tutorial_mode and is_instance_valid(reward_ads) else null
 
 func _equipped_skin(race: int) -> String:
 	return wardrobe.equipped(race, account, _wallet())
