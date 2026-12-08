@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: vault-wars-duel-test
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r servers/requirements.txt
+    startCommand: python servers/duel_relay.py
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DUEL_BIND
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: 3.12.8
