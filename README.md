@@ -1,5 +1,15 @@
 # Gold Rush Mobile — Vault Wars
 
+## Join the Vault Wars Android playtest / Dołącz do testów
+
+**Three lanes. One vault. Bring a rival.** Vault Wars is a fantasy strategy game for Android. The upcoming closed playtest includes online 1v1 by room code. To put your hand up, comment **DUO** on the English trailer. Please don't post your email publicly.
+
+**Trzy aleje. Jeden skarbiec. Przyprowadź rywala.** Chcesz sprawdzić pojedynek 1 na 1 przez internet? Napisz **DUET** pod polskim zwiastunem. Nie podawaj adresu e-mail w komentarzu.
+
+[Watch the English trailer](https://www.youtube.com/shorts/yecUf_sAn4U) · [Zobacz polski zwiastun](https://www.youtube.com/shorts/z4igIUdy_w8)
+
+The closed test is pending Google Play review. That's separate from the development history below. / Zamknięty test czeka na weryfikację Google Play. Poniżej znajduje się historia rozwoju gry.
+
 ## Android 0.5.6: maps and cosmetic progression
 
 - Standard has a centered river, mirrored vault positions and three centered
