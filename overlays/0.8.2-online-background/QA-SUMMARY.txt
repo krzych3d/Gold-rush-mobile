@@ -1,0 +1,15 @@
+PASS workerd protocol v2: invite, binary relay, both seats, 60+60, sync, no duplicate extension, close
+PASS background host + queued guest: same invite, seat auth, no early board/data, leave
+PASS stale socket takeover, rotated ticket, late disconnect isolation, old guest compatibility
+PASS both lose connection before first pair: both recover the original seats
+PASS explicit leave does not retain phantom lobby
+PASS real two-minute pre-match expiry, no stale code
+PASS ZIP, only 4 changed, 2 removed, 1 added, all staged dialogue bytes preserved
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS candidate VW2- 360x640 copy -> Android pause -> guest waits -> resume same code -> actual PREP board
+PASS candidate VWC1- 360x640 copy -> Android pause -> guest waits -> resume same code -> actual ATTACK board
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS candidate VW2- 844x390 copy -> Android pause -> guest waits -> resume same code -> actual PREP board
+PASS candidate VWC1- 844x390 copy -> Android pause -> guest waits -> resume same code -> actual ATTACK board
