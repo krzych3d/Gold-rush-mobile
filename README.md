@@ -2,13 +2,37 @@
 
 ## Join the Vault Wars Android playtest / Dołącz do testów
 
-**Three lanes. One vault. Bring a rival.** Vault Wars is a fantasy strategy game for Android. The upcoming closed playtest includes online 1v1 by room code. To put your hand up, comment **DUO** on the English trailer. Please don't post your email publicly.
+**Three lanes. One vault. Bring a rival.** Vault Wars is an Android fantasy strategy game where gold is both your resource and your target. Defend your vault, raid your opponent, and decide when to strike.
 
-**Trzy aleje. Jeden skarbiec. Przyprowadź rywala.** Chcesz sprawdzić pojedynek 1 na 1 przez internet? Napisz **DUET** pod polskim zwiastunem. Nie podawaj adresu e-mail w komentarzu.
+- Four distinct factions: Dwarves, Goblins, Elves and Voidborn.
+- Story campaigns with 29 missions, individual bosses and four difficulty levels.
+- Online 1v1 with a friend via room code, or battle against the computer.
+- Earn cosmetic skins and boards; no purchase is required to win a battle.
+- English and Polish, portrait and landscape.
 
-[Watch the English trailer](https://www.youtube.com/shorts/yecUf_sAn4U) · [Zobacz polski zwiastun](https://www.youtube.com/shorts/z4igIUdy_w8)
+**Want to help shape the game?** We are looking for genuine Android playtesters, especially pairs of friends who can test online matches and report what worked or broke. The closed Alpha is in testing; 0.9.0 is the latest confirmed available version, with 0.9.1 submitted for review as of 26 December 2026. **Public launch date is not announced yet.**
 
-The closed test is pending Google Play review. That's separate from the development history below. / Zamknięty test czeka na weryfikację Google Play. Poniżej znajduje się historia rozwoju gry.
+[Watch the English trailer](https://www.youtube.com/shorts/yecUf_sAn4U) · [Google Play tester opt-in](https://play.google.com/apps/testing/com.krzych3d.goldrushmobile) (approved testers only)
+
+If you haven't joined the test, comment **DUO** on the English trailer to express interest. Please don't post your email or room code publicly. If you're already on the tester list, use the opt-in link and update the game through Google Play.
+
+---
+
+**Trzy aleje. Jeden skarbiec. Przyprowadź rywala.** Vault Wars to strategia fantasy na Androida. Broń skarbca, kradnij złoto i przechytrz przeciwnika.
+
+- Cztery frakcje: krasnoludy, gobliny, elfy i Voidborn.
+- Kampanie fabularne: 29 misji, indywidualni bossowie i cztery poziomy trudności.
+- Pojedynki 1 na 1 ze znajomym przez internet lub z komputerem.
+- Kosmetyczne skórki i plansze do odblokowania. Bez konieczności płacenia, żeby wygrać.
+- Polski i angielski interfejs, ekran pionowy oraz poziomy.
+
+**Szukamy graczy do zamkniętej Alfy**, szczególnie par znajomych, które sprawdzą pojedynki i przekażą uczciwe uwagi. Ostatnia potwierdzona dostępna wersja to 0.9.0; 0.9.1 została wysłana do weryfikacji 26 grudnia 2026. **Nie ogłosiliśmy jeszcze daty publicznej premiery.**
+
+[Zobacz polski zwiastun](https://www.youtube.com/shorts/z4igIUdy_w8) · [Dołącz do testów Google Play](https://play.google.com/apps/testing/com.krzych3d.goldrushmobile) (tylko zatwierdzeni testerzy)
+
+Chcesz dołączyć? Napisz **DUET** pod polskim zwiastunem. Nie publikuj adresu e-mail ani kodu pokoju w komentarzu. Jeśli jesteś już na liście testerów, skorzystaj z linku i zaktualizuj aplikację w Google Play.
+
+> Development history below describes earlier public source milestones. It is not the current Google Play build. / Historia rozwoju poniżej dotyczy starszych etapów kodu źródłowego; nie jest aktualną wersją w Google Play.
 
 ## Android 0.5.6: maps and cosmetic progression
 
