@@ -34,6 +34,10 @@ These are real game-engine captures from the 0.9.1 Alpha candidate submitted on 
 
 ## Trailers / Zwiastuny
 
+- **[New gameplay trailer EN — 17 seconds, 0.9.1 Alpha candidate](Vault-Wars-Gameplay-Trailer-EN-final.mp4)** · [Download MP4](https://raw.githubusercontent.com/krzych3d/Gold-rush-mobile/main/docs/press/Vault-Wars-Gameplay-Trailer-EN-final.mp4) — actual gameplay capture from build 54, with original game audio; 1280×720, 30 fps. Closed Alpha, not a public release. / Rzeczywista rozgrywka z wersji kandydującej, dynamiczny montaż i dźwięk gry.
+
+Earlier recruitment shorts / Wcześniejsze zwiastuny rekrutacyjne:
+
 - [English trailer](https://www.youtube.com/shorts/yecUf_sAn4U)
 - [Polski zwiastun](https://www.youtube.com/shorts/z4igIUdy_w8)
 
