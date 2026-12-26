@@ -32,6 +32,8 @@ If you haven't joined the test, comment **DUO** on the English trailer to expres
 
 Chcesz dołączyć? Napisz **DUET** pod polskim zwiastunem. Nie publikuj adresu e-mail ani kodu pokoju w komentarzu. Jeśli jesteś już na liście testerów, skorzystaj z linku i zaktualizuj aplikację w Google Play.
 
+[Press kit: screenshots & game facts / Materiały prasowe: zrzuty, informacje i zwiastuny](docs/press/README.md)
+
 > Development history below describes earlier public source milestones. It is not the current Google Play build. / Historia rozwoju poniżej dotyczy starszych etapów kodu źródłowego; nie jest aktualną wersją w Google Play.
 
 ## Android 0.5.6: maps and cosmetic progression
