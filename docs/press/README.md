@@ -12,7 +12,7 @@ Vault Wars to niezależna strategia fantasy na Androida. Złoto napędza ekonomi
 |---|---|
 | Platform | Android |
 | Genre / Gatunek | Fantasy strategy / strategia fantasy |
-| Status | Closed Alpha; public release date TBA / zamknięta Alfa, data premiery nieogłoszona |
+| Status | Closed Alpha 1.0.2 (build 62), available to approved testers since 30 December 2026; public release date TBA / zamknięta Alfa 1.0.2 (kod 62), dostępna dla zatwierdzonych testerów od 30 XII 2026; data premiery nieogłoszona |
 | Factions / Frakcje | Dwarves, Goblins, Elves, Voidborn |
 | Modes / Tryby | Campaign, AI duels, online 1v1 by room code |
 | Campaign / Kampania | 29 missions, four difficulty levels and individual bosses |
